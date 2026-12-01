@@ -1,0 +1,1451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AlShams School Management System — Admin</title>
+  <link rel="icon" href="/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+<!-- LOGIN VIEW -->
+<div id="login-view">
+  <div class="login-wrapper">
+    <div class="login-card">
+      <div class="brand-header">
+        <img src="/icon.png" alt="AlShams Logo" class="brand-logo" />
+        <div class="brand-info">
+          <h1>AlShams School System</h1>
+          <p>Admin Portal &amp; Financial Management</p>
+        </div>
+      </div>
+      <div id="login-error" class="error-banner hidden"></div>
+      <form id="login-form">
+        <div class="field">
+          <label for="login-email">Admin Email</label>
+          <input id="login-email" type="email" placeholder="admin@alshams.edu.pk" value="admin@alshams.edu.pk" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" placeholder="••••••••" value="ChangeMe123" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Sign in to Admin Console</button>
+      </form>
+      <div class="login-footer">
+        <span>Default Login: <strong>admin@alshams.edu.pk</strong> / <strong>ChangeMe123</strong></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD VIEW -->
+<div id="dashboard-view" class="hidden">
+  <div id="global-loading-bar" class="global-loading-bar"></div>
+  
+  <!-- TOPBAR -->
+  <header class="topbar" id="app-topbar">
+    <div class="topbar-left">
+      <div class="brand-badge">
+        <img src="/icon.png" alt="Logo" class="top-logo" />
+        <div class="brand-titles">
+          <span class="school-title" id="topbar-school-name">AlShams School System</span>
+          <span class="admin-badge">School Office</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="universal-search">
+        <svg class="search-icon" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
+        </svg>
+        <input type="search" id="universal-search-input" placeholder="Find student: name, father, phone, adm. no…   (press / )" />
+        <div id="global-search-results" class="global-search-results hidden"></div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="quick-actions-bar">
+        <button class="btn btn-sm btn-primary" id="top-btn-add-student">+ Student</button>
+        <button class="btn btn-sm btn-outline" id="top-btn-generate-vouchers">Make Vouchers</button>
+        <button class="btn btn-sm btn-outline" id="top-btn-smart-import" title="Upload an Excel/CSV file of any kind of data — students, staff, expenses, library books, or vehicles — and it will be detected and imported automatically">Import from Excel</button>
+      </div>
+
+      <div class="user-menu">
+        <div class="user-avatar" id="topbar-avatar">A</div>
+        <div class="user-details">
+          <span class="user-email" id="who-email">admin@alshams.edu.pk</span>
+          <span class="user-role" id="who-role">Super Admin</span>
+        </div>
+        <button class="btn-icon" id="logout-btn" title="Sign Out">
+          <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18">
+            <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clip-rule="evenodd"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN LAYOUT -->
+  <div class="layout-body">
+    
+    <!-- SIDEBAR NAV -->
+    <aside class="sidebar" id="app-sidebar">
+      <nav class="side-nav">
+        <div class="nav-section-label">Daily Work</div>
+        <button class="nav-item active" data-tab="dashboard">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Home</span>
+        </button>
+        <button class="nav-item" data-tab="fees">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <span>Receive Fee &amp; Vouchers</span>
+          <span class="nav-badge warning" id="badge-unpaid-vouchers">0</span>
+        </button>
+        <button class="nav-item" data-tab="attendance">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Attendance</span>
+        </button>
+        <button class="nav-item" data-tab="students">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Students</span>
+          <span class="nav-badge" id="badge-students-count">0</span>
+        </button>
+        <div class="nav-section-label">Academics</div>
+        <button class="nav-item" data-tab="classes">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Classes &amp; Sections</span>
+        </button>
+        <button class="nav-item" data-tab="timetable">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><circle cx="12" cy="15" r="2"/></svg>
+          <span>Timetable</span>
+        </button>
+        <button class="nav-item" data-tab="exams">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <span>Exams &amp; Results</span>
+        </button>
+        <button class="nav-item" data-tab="promotions">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 11 12 6 7 11"/><line x1="12" y1="18" x2="12" y2="6"/><path d="M22 10v6M2 10l10-5 10 5-10 5z"/></svg>
+          <span>Promotions</span>
+        </button>
+        <button class="nav-item" data-tab="discipline">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Discipline</span>
+        </button>
+        <div class="nav-section-label">Money</div>
+        <button class="nav-item" data-tab="reports">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          <span>Fee Reports</span>
+        </button>
+        <button class="nav-item" data-tab="accounts">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <span>Expenses</span>
+        </button>
+        <button class="nav-item" data-tab="payroll">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+          <span>Staff Salaries</span>
+        </button>
+        <div class="nav-section-label">Office</div>
+        <button class="nav-item" data-tab="teachers">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Teachers &amp; Staff</span>
+          <span class="nav-badge" id="badge-teachers-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="admissions">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+          <span>Inquiries (New Parents)</span>
+        </button>
+        <button class="nav-item" data-tab="notices">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Notices</span>
+        </button>
+        <button class="nav-item" data-tab="transport">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="11" rx="2"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/><path d="M3 11h18"/></svg>
+          <span>Transport</span>
+        </button>
+        <button class="nav-item" data-tab="library">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="15" y2="7"/></svg>
+          <span>Library</span>
+        </button>
+        <div class="nav-section-label nav-section-spacer"></div>
+        <button class="nav-item" data-tab="settings">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="session-pill">Session: <strong id="sidebar-session">2025-2026</strong></div>
+      </div>
+    </aside>
+
+    <!-- CONTENT VIEW -->
+    <main class="content-area">
+      
+      <!-- TAB: DASHBOARD (HOME) -->
+      <section id="tab-dashboard" class="tab-pane active">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Home</h2>
+            <p class="page-subtitle">What would you like to do today?</p>
+          </div>
+          <div class="header-actions">
+            <span class="live-clock" id="live-datetime"></span>
+          </div>
+        </div>
+
+        <!-- TO-DO REMINDERS (filled by loadDashboard) -->
+        <div id="home-todo" class="home-todo hidden"></div>
+
+        <!-- RECEIVE FEE: the cashier's #1 job, right on the home screen -->
+        <div class="home-receive-fee">
+          <div class="hrf-text">
+            <div class="hrf-title">Receive Fee</div>
+            <div class="hrf-sub">Scan the voucher barcode, or type the voucher no. / admission no. and press Enter</div>
+          </div>
+          <div class="hrf-input-row">
+            <input type="text" id="home-fee-input" class="input-text" placeholder="e.g. 202612-GR1074 or GR1074" autocomplete="off" />
+            <button class="btn btn-primary" id="home-fee-go">Find &amp; Pay</button>
+          </div>
+        </div>
+
+        <!-- BIG TASK TILES -->
+        <div class="home-tiles">
+          <button class="home-tile" id="tile-find-student">
+            <span class="ht-icon">🔍</span>
+            <span class="ht-label">Find a Student</span>
+            <span class="ht-hint">Name, father, phone, adm. no.</span>
+          </button>
+          <button class="home-tile" id="tile-new-admission">
+            <span class="ht-icon">➕</span>
+            <span class="ht-label">New Admission</span>
+            <span class="ht-hint">Register a new student</span>
+          </button>
+          <button class="home-tile" id="tile-attendance">
+            <span class="ht-icon">✅</span>
+            <span class="ht-label">Mark Attendance</span>
+            <span class="ht-hint">Today's class register</span>
+          </button>
+          <button class="home-tile" id="tile-vouchers">
+            <span class="ht-icon">🧾</span>
+            <span class="ht-label">Fee Vouchers</span>
+            <span class="ht-hint">Make &amp; print monthly vouchers</span>
+          </button>
+          <button class="home-tile" id="tile-defaulters">
+            <span class="ht-icon">📋</span>
+            <span class="ht-label">Fee Defaulters</span>
+            <span class="ht-hint">Who still has to pay</span>
+          </button>
+          <button class="home-tile" id="tile-import">
+            <span class="ht-icon">📥</span>
+            <span class="ht-label">Import from Excel</span>
+            <span class="ht-hint">Students, staff, books…</span>
+          </button>
+        </div>
+
+        <!-- MONEY AT A GLANCE (cards are clickable) -->
+        <div class="stats-grid home-stats">
+          <button class="stat-card highlight stat-link" data-goto-report="daily" title="Open today's collection report">
+            <div class="stat-icon-wrap icon-green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <div class="stat-meta">
+              <span class="stat-label">Collected Today</span>
+              <span class="stat-number text-emerald" id="dash-today-collection">Rs. 0</span>
+            </div>
+          </button>
+          <button class="stat-card stat-link" data-goto-report="daily" title="Open collection report">
+            <div class="stat-icon-wrap icon-emerald">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <div class="stat-meta">
+              <span class="stat-label">Collected This Month</span>
+              <span class="stat-number text-emerald" id="dash-curr-collection">Rs. 0</span>
+            </div>
+          </button>
+          <button class="stat-card stat-link" data-goto-report="defaulters" title="See who has not paid">
+            <div class="stat-icon-wrap icon-amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </div>
+            <div class="stat-meta">
+              <span class="stat-label">Fees Still Due</span>
+              <span class="stat-number text-amber" id="dash-outstanding-fees">Rs. 0</span>
+              <span class="stat-foot"><span id="dash-unpaid-vouchers">0</span> unpaid vouchers</span>
+            </div>
+          </button>
+          <button class="stat-card stat-link" data-goto="students" title="Open student list">
+            <div class="stat-icon-wrap icon-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </div>
+            <div class="stat-meta">
+              <span class="stat-label">Students Studying</span>
+              <span class="stat-number" id="dash-active-students">0</span>
+              <span class="stat-foot"><span id="dash-total-students">0</span> on record • <span id="dash-total-teachers">0</span> staff</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- TWO COLUMN DASHBOARD RECENT ACTIVITY -->
+        <div class="dashboard-split">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h3>Recent Admissions</h3>
+                <span class="badge badge-light">Latest Enrolled</span>
+              </div>
+              <button class="btn btn-sm btn-link" data-goto="students">View All Students &rarr;</button>
+            </div>
+            <div class="table-container">
+              <table class="data-table" id="dash-table-admissions">
+                <thead>
+                  <tr>
+                    <th>Adm No</th>
+                    <th>Student Name</th>
+                    <th>Father Name</th>
+                    <th>Class</th>
+                    <th>Date</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h3>Recent Payments</h3>
+                <span class="badge badge-success">Live Cash Flow</span>
+              </div>
+              <button class="btn btn-sm btn-link" data-goto="fees">View Invoices &rarr;</button>
+            </div>
+            <div class="table-container">
+              <table class="data-table" id="dash-table-payments">
+                <thead>
+                  <tr>
+                    <th>Voucher No</th>
+                    <th>Student</th>
+                    <th>Amount</th>
+                    <th>Method</th>
+                    <th>Date &amp; Time</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: STUDENTS -->
+      <section id="tab-students" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Students</h2>
+            <p class="page-subtitle">Complete registry of enrolled students, parent details, fee ledger, and profiles.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" id="btn-open-import-excel">Import Excel / CSV</button>
+            <button class="btn btn-outline" id="btn-export-students-csv">Export CSV</button>
+            <button class="btn btn-primary" id="btn-open-add-student">+ Register New Student</button>
+          </div>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-group">
+            <input type="search" class="input-search" id="filter-student-search" placeholder="Search by name, roll no, adm no, phone, father..." />
+            <select class="input-select" id="filter-student-class">
+              <option value="">All Classes</option>
+            </select>
+            <select class="input-select" id="filter-student-status">
+              <option value="">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="left">Left School</option>
+            </select>
+          </div>
+          <div class="filter-count">
+            Showing <strong id="students-filtered-count">0</strong> students
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-container">
+            <table class="data-table" id="students-main-table">
+              <thead>
+                <tr>
+                  <th>Adm No</th>
+                  <th>Roll No</th>
+                  <th>Student Name</th>
+                  <th>Father / Guardian</th>
+                  <th>Class &amp; Section</th>
+                  <th>Parent Phone</th>
+                  <th>Monthly Fee</th>
+                  <th>Outstanding</th>
+                  <th>Status</th>
+                  <th style="text-align: right">Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: TEACHERS -->
+      <section id="tab-teachers" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Teachers &amp; Staff</h2>
+            <p class="page-subtitle">Manage faculty profiles, qualifications, subject assignments, and salaries.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btn-open-add-teacher">+ Add New Teacher</button>
+          </div>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-group">
+            <input type="search" class="input-search" id="filter-teacher-search" placeholder="Search teacher by name, CNIC, phone, subject..." />
+            <select class="input-select" id="filter-teacher-status">
+              <option value="">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="left">Left</option>
+            </select>
+          </div>
+          <div class="filter-count">
+            Showing <strong id="teachers-filtered-count">0</strong> teachers
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-container">
+            <table class="data-table" id="teachers-main-table">
+              <thead>
+                <tr>
+                  <th>Teacher ID</th>
+                  <th>Teacher Name</th>
+                  <th>Father Name</th>
+                  <th>Subject</th>
+                  <th>Designation</th>
+                  <th>CNIC</th>
+                  <th>Phone</th>
+                  <th>Salary</th>
+                  <th>Status</th>
+                  <th style="text-align: right">Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: CLASSES & SECTIONS -->
+      <section id="tab-classes" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Classes &amp; Academic Sections</h2>
+            <p class="page-subtitle">Configure institutional grades from Play Group to Grade 10 with sections.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btn-open-add-class">+ Add New Class</button>
+          </div>
+        </div>
+
+        <div class="classes-grid" id="classes-grid-container"></div>
+      </section>
+
+      <!-- TAB: FEES & MONTHLY VOUCHERS -->
+      <section id="tab-fees" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Receive Fee &amp; Vouchers</h2>
+            <p class="page-subtitle">Generate monthly fee vouchers, record payments, print official challans &amp; receipts.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" id="btn-open-fee-structures">Fee Amounts per Class</button>
+            <button class="btn btn-primary" id="btn-open-generate-vouchers">Make This Month's Vouchers</button>
+          </div>
+        </div>
+
+        <!-- SUB NAV TABS -->
+        <div class="subtabs-bar">
+          <button class="subtab-btn active" data-subtab="vouchers-list">Monthly Vouchers</button>
+          <button class="subtab-btn" data-subtab="structures-list">Fee Amounts per Class</button>
+        </div>
+
+        <!-- SUBTAB 1: VOUCHERS LIST -->
+        <div id="subtab-vouchers-list" class="subtab-content active">
+          <!-- CASHIER RAPID BARCODE SCANNER -->
+          <div class="cashier-scanner-banner" style="display:flex; align-items:center; gap:12px; background:linear-gradient(135deg, #f0fdf4, #e0f2fe); border:1px solid #86efac; border-radius:8px; padding:10px 16px; margin-bottom:14px;">
+            <span style="font-size:22px;">⚡</span>
+            <div style="flex:1;">
+              <strong style="color:#166534; font-size:13px;">Receive Fee:</strong>
+              <span style="font-size:12px; color:#4b5563; margin-left:6px;">Scan voucher or enter Voucher / Admission No for instant 1-click payment</span>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="cashier-barcode-input" placeholder="Scan Barcode (VCH-... / ADM-...)" style="background:#fff; border:1.5px solid #059669; border-radius:6px; padding:6px 12px; font-weight:600; width:260px;" />
+              <button type="button" class="btn btn-sm btn-primary" id="btn-cashier-barcode-go">Find &amp; Pay</button>
+            </div>
+          </div>
+
+          <div class="filter-toolbar">
+            <div class="filter-group">
+              <input type="search" class="input-search" id="filter-voucher-search" placeholder="Search by voucher no, student name, adm no..." />
+              <select class="input-select" id="filter-voucher-month">
+                <option value="">All Months</option>
+                <option value="1">January</option>
+                <option value="2">February</option>
+                <option value="3">March</option>
+                <option value="4">April</option>
+                <option value="5">May</option>
+                <option value="6">June</option>
+                <option value="7">July</option>
+                <option value="8">August</option>
+                <option value="9">September</option>
+                <option value="10">October</option>
+                <option value="11">November</option>
+                <option value="12">December</option>
+              </select>
+              <select class="input-select" id="filter-voucher-year">
+                <option value="2026">2026</option>
+                <option value="2025">2025</option>
+              </select>
+              <select class="input-select" id="filter-voucher-class">
+                <option value="">All Classes</option>
+              </select>
+              <select class="input-select" id="filter-voucher-status">
+                <option value="">All Statuses</option>
+                <option value="unpaid">Unpaid</option>
+                <option value="partial">Partially Paid</option>
+                <option value="paid">Paid</option>
+                <option value="overdue">Overdue</option>
+              </select>
+            </div>
+            <div class="filter-count">
+              Showing <strong id="vouchers-filtered-count">0</strong> vouchers
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-container">
+              <table class="data-table" id="vouchers-main-table">
+                <thead>
+                  <tr>
+                    <th>Voucher No</th>
+                    <th>Student Name</th>
+                    <th>Class</th>
+                    <th>Billing Month</th>
+                    <th>Gross</th>
+                    <th>Discount</th>
+                    <th>Net Payable</th>
+                    <th>Paid</th>
+                    <th>Balance</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th style="text-align: right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB 2: FEE STRUCTURES -->
+        <div id="subtab-structures-list" class="subtab-content">
+          <div class="card">
+            <div class="card-head">
+              <h3>Configured Fee Heads</h3>
+              <button class="btn btn-sm btn-primary" id="btn-add-structure">+ Add Fee Head</button>
+            </div>
+            <div class="table-container">
+              <table class="data-table" id="structures-table">
+                <thead>
+                  <tr>
+                    <th>Fee Head Name</th>
+                    <th>Target Class</th>
+                    <th>Default Amount</th>
+                    <th>Status</th>
+                    <th style="text-align: right">Action</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: FEE REPORTS -->
+      <section id="tab-reports" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Fee Reports</h2>
+            <p class="page-subtitle">Daily collection log, class-wise fee analytics, and outstanding defaulters list.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" id="btn-print-active-report">Print Current Report</button>
+            <button class="btn btn-primary" id="btn-export-active-report">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="subtabs-bar">
+          <button class="subtab-btn active" data-report="daily">Daily Collection Log</button>
+          <button class="subtab-btn" data-report="classwise">Class-Wise Summary</button>
+          <button class="subtab-btn" data-report="defaulters">Outstanding / Defaulters</button>
+        </div>
+
+        <!-- REPORT VIEW: DAILY -->
+        <div id="report-view-daily" class="report-content active">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Payment Collection Register</h3>
+                <span class="text-muted text-sm">Chronological record of fee payments recorded by admin.</span>
+              </div>
+              <div class="stat-highlight">
+                Total Collected: <strong class="text-emerald" id="report-daily-total">Rs. 0</strong>
+              </div>
+            </div>
+            <div class="table-container">
+              <table class="data-table" id="report-daily-table">
+                <thead>
+                  <tr>
+                    <th>Receipt No</th>
+                    <th>Payment Date</th>
+                    <th>Student Name</th>
+                    <th>Adm No</th>
+                    <th>Class</th>
+                    <th>Voucher No</th>
+                    <th>Amount Paid</th>
+                    <th>Method</th>
+                    <th>Remarks</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- REPORT VIEW: CLASSWISE -->
+        <div id="report-view-classwise" class="report-content">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Class-Wise Fee Recovery Summary</h3>
+                <span class="text-muted text-sm">Comparison of billed amount vs actual cash recovery per grade.</span>
+              </div>
+              <div class="filter-group">
+                <select class="input-select" id="report-classwise-month">
+                  <option value="9">September 2026</option>
+                  <option value="8">August 2026</option>
+                  <option value="7">July 2026</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-container">
+              <table class="data-table" id="report-classwise-table">
+                <thead>
+                  <tr>
+                    <th>Class</th>
+                    <th>Active Students</th>
+                    <th>Vouchers</th>
+                    <th>Total Invoiced</th>
+                    <th>Total Collected</th>
+                    <th>Outstanding Balance</th>
+                    <th>Recovery Rate</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- REPORT VIEW: DEFAULTERS -->
+        <div id="report-view-defaulters" class="report-content">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Defaulters &amp; Overdue Invoices</h3>
+                <span class="text-muted text-sm">Students with pending balances past due date.</span>
+              </div>
+              <div class="stat-highlight">
+                Total Overdue: <strong class="text-red" id="report-defaulter-total">Rs. 0</strong>
+              </div>
+            </div>
+            <div class="table-container">
+              <table class="data-table" id="report-defaulters-table">
+                <thead>
+                  <tr>
+                    <th>Voucher No</th>
+                    <th>Student Name</th>
+                    <th>Father Name</th>
+                    <th>Class</th>
+                    <th>Parent Phone</th>
+                    <th>Month</th>
+                    <th>Due Date</th>
+                    <th>Overdue Days</th>
+                    <th>Total Payable</th>
+                    <th>Paid</th>
+                    <th>Balance Due</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ACCOUNTS -->
+      <section id="tab-accounts" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Expenses</h2>
+            <p class="page-subtitle">Record operational expenses and see fee collection vs. expenses at a glance.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btn-open-add-expense">+ Record Expense</button>
+          </div>
+        </div>
+
+        <div class="stats-grid stats-grid-3">
+          <div class="stat-card">
+            <div class="stat-icon-wrap icon-emerald">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <div class="stat-meta">
+              <span class="stat-label">Fee Collection (Month)</span>
+              <span class="stat-number text-emerald" id="accounts-total-collection">Rs. 0</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon-wrap icon-red">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </div>
+            <div class="stat-meta">
+              <span class="stat-label">Expenses (Month)</span>
+              <span class="stat-number text-red" id="accounts-total-expenses">Rs. 0</span>
+            </div>
+          </div>
+          <div class="stat-card highlight">
+            <div class="stat-icon-wrap icon-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            </div>
+            <div class="stat-meta">
+              <span class="stat-label">Net (Month)</span>
+              <span class="stat-number" id="accounts-net">Rs. 0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-group">
+            <select class="input-select" id="filter-expense-month">
+              <option value="">All Months</option>
+              <option value="1">January</option>
+              <option value="2">February</option>
+              <option value="3">March</option>
+              <option value="4">April</option>
+              <option value="5">May</option>
+              <option value="6">June</option>
+              <option value="7">July</option>
+              <option value="8">August</option>
+              <option value="9">September</option>
+              <option value="10">October</option>
+              <option value="11">November</option>
+              <option value="12">December</option>
+            </select>
+            <select class="input-select" id="filter-expense-year">
+              <option value="2026">2026</option>
+              <option value="2025">2025</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-container">
+            <table class="data-table" id="expenses-main-table">
+              <thead>
+                <tr><th>Date</th><th>Title</th><th>Category</th><th>Amount</th><th>Method</th><th>Paid To</th><th style="text-align: right">Actions</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: PAYROLL -->
+      <section id="tab-payroll" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Staff Salaries</h2>
+            <p class="page-subtitle">Configure staff salary structures and generate/track monthly payroll.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" id="btn-open-salary-structure">Set Salary Structure</button>
+            <button class="btn btn-primary" id="btn-open-generate-payroll">Generate Monthly Payroll</button>
+          </div>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-group">
+            <select class="input-select" id="filter-payroll-month">
+              <option value="">All Months</option>
+              <option value="1">January</option>
+              <option value="2">February</option>
+              <option value="3">March</option>
+              <option value="4">April</option>
+              <option value="5">May</option>
+              <option value="6">June</option>
+              <option value="7">July</option>
+              <option value="8">August</option>
+              <option value="9">September</option>
+              <option value="10">October</option>
+              <option value="11">November</option>
+              <option value="12">December</option>
+            </select>
+            <select class="input-select" id="filter-payroll-year">
+              <option value="2026">2026</option>
+              <option value="2025">2025</option>
+            </select>
+          </div>
+          <div class="filter-count">Showing <strong id="payroll-filtered-count">0</strong> slips</div>
+        </div>
+
+        <div class="card">
+          <div class="table-container">
+            <table class="data-table" id="payroll-main-table">
+              <thead>
+                <tr><th>Staff</th><th>Period</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Net Salary</th><th>Status</th><th style="text-align: right">Actions</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: TRANSPORT -->
+      <section id="tab-transport" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Transport</h2>
+            <p class="page-subtitle">Manage the vehicle fleet, bus routes, and student pickup assignments.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" id="btn-open-add-vehicle">+ Add Vehicle</button>
+            <button class="btn btn-outline" id="btn-open-add-route">+ Add Route</button>
+            <button class="btn btn-primary" id="btn-open-add-allocation">+ Assign Student</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Vehicle Fleet</h3></div>
+          <div class="table-container">
+            <table class="data-table" id="vehicles-main-table">
+              <thead><tr><th>Vehicle No</th><th>Model</th><th>Driver</th><th>Driver Phone</th><th>Capacity</th><th style="text-align: right">Actions</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Routes</h3></div>
+          <div class="table-container">
+            <table class="data-table" id="routes-main-table">
+              <thead><tr><th>Route</th><th>Vehicle</th><th>Start</th><th>End</th><th>Fare</th><th style="text-align: right">Actions</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Student Allocations</h3></div>
+          <div class="table-container">
+            <table class="data-table" id="allocations-main-table">
+              <thead><tr><th>Student</th><th>Route</th><th>Pickup Point</th><th style="text-align: right">Actions</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: LIBRARY -->
+      <section id="tab-library" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Library</h2>
+            <p class="page-subtitle">Catalog books and track borrowing / returns.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" id="btn-open-issue-book">Issue a Book</button>
+            <button class="btn btn-primary" id="btn-open-add-book">+ Add Book</button>
+          </div>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-group">
+            <input type="search" class="input-search" id="filter-book-search" placeholder="Search by title, author, ISBN..." />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Book Catalog</h3></div>
+          <div class="table-container">
+            <table class="data-table" id="books-main-table">
+              <thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Category</th><th>Copies (Avail/Total)</th><th style="text-align: right">Actions</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Active Issues</h3></div>
+          <div class="table-container">
+            <table class="data-table" id="issues-main-table">
+              <thead><tr><th>Book</th><th>Borrower</th><th>Issue Date</th><th>Due Date</th><th>Status</th><th style="text-align: right">Actions</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: NOTICES -->
+      <section id="tab-notices" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Notices &amp; Announcements</h2>
+            <p class="page-subtitle">Post circulars and announcements for staff, students, or guardians.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btn-open-add-notice">+ Post Notice</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-container">
+            <table class="data-table" id="notices-main-table">
+              <thead><tr><th>Title</th><th>Audience</th><th>Priority</th><th>Posted</th><th style="text-align: right">Actions</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ADMISSIONS -->
+      <section id="tab-admissions" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Inquiries from New Parents</h2>
+            <p class="page-subtitle">Track prospective student inquiries through to enrollment.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btn-open-add-inquiry">+ Log Inquiry</button>
+          </div>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-group">
+            <select class="input-select" id="filter-inquiry-status">
+              <option value="">All Statuses</option>
+              <option value="inquiry">Inquiry</option>
+              <option value="test_scheduled">Test Scheduled</option>
+              <option value="interview">Interview</option>
+              <option value="approved">Approved</option>
+              <option value="enrolled">Enrolled</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
+          <div class="filter-count">Showing <strong id="inquiries-filtered-count">0</strong> inquiries</div>
+        </div>
+
+        <div class="card">
+          <div class="table-container">
+            <table class="data-table" id="inquiries-main-table">
+              <thead><tr><th>Student Name</th><th>Guardian</th><th>Phone</th><th>Target Class</th><th>Status</th><th style="text-align: right">Actions</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ATTENDANCE -->
+      <section id="tab-attendance" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Attendance</h2>
+            <p class="page-subtitle">Track student &amp; staff attendance with Present, Absent, Late, Leave, and Half-Day statuses.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" style="border-color:#25d366; color:#128c7e; font-weight:600;" id="btn-att-whatsapp-absentees">📲 WhatsApp Absentees</button>
+            <button class="btn btn-outline" id="btn-att-biometric-panel">⚡ Fingerprint / Card Machines</button>
+            <button class="btn btn-outline" id="btn-att-mark-all-present">Mark All Present</button>
+            <button class="btn btn-primary" id="btn-att-save-sheet">Save Attendance</button>
+          </div>
+        </div>
+
+        <div class="subtabs-bar mb-3">
+          <button class="subtab-btn active" id="att-subtab-student" onclick="switchAttendanceType('student')">Student Attendance</button>
+          <button class="subtab-btn" id="att-subtab-staff" onclick="switchAttendanceType('staff')">Staff Attendance</button>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-group">
+            <div id="att-student-filters" style="display: inline-flex; gap: 8px; align-items: center;">
+              <select class="input-select" id="att-class-select"></select>
+              <select class="input-select" id="att-section-select">
+                <option value="">All Sections</option>
+              </select>
+            </div>
+            <input type="date" class="input-date" id="att-date-picker" />
+            <button class="btn btn-sm btn-outline" id="att-btn-reload">Load Sheet</button>
+          </div>
+          <div class="filter-count" id="att-summary-pills"></div>
+        </div>
+
+        <div class="card">
+          <div class="table-container">
+            <table class="data-table" id="attendance-table">
+              <thead id="attendance-thead"></thead>
+              <tbody id="attendance-tbody">
+                <tr><td colspan="6" class="text-center text-muted py-4">Select class and date to load attendance sheet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="att-sticky-save">
+            <span class="text-muted">Tip: click <strong>Mark All Present</strong>, then only change the absent students.</span>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-outline" onclick="markAllAttendancePresent()">Mark All Present</button>
+              <button class="btn btn-primary" onclick="saveAttendanceSheet()">Save Attendance</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: TIMETABLE -->
+      <section id="tab-timetable" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Timetable</h2>
+            <p class="page-subtitle">Automated schedule builder with real-time teacher, room, and section conflict detection.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" id="btn-print-timetable">Print Timetable</button>
+            <button class="btn btn-primary" id="btn-add-timetable-entry">+ Add Schedule Entry</button>
+          </div>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-group">
+            <select class="input-select" id="tt-view-mode">
+              <option value="section">View by Class &amp; Section</option>
+              <option value="teacher">View by Teacher</option>
+            </select>
+            <select class="input-select" id="tt-section-select"></select>
+            <select class="input-select hidden" id="tt-teacher-select"></select>
+          </div>
+          <div class="filter-count" id="tt-count-label">Select section to view timetable</div>
+        </div>
+
+        <div class="card">
+          <div class="table-container">
+            <table class="data-table tt-matrix-table" id="timetable-matrix">
+              <thead>
+                <tr>
+                  <th style="width: 110px;">Day</th>
+                  <th>P1 (8:00)</th>
+                  <th>P2 (8:45)</th>
+                  <th>P3 (9:30)</th>
+                  <th>P4 (10:15)</th>
+                  <th>P5 (11:15)</th>
+                  <th>P6 (12:00)</th>
+                  <th>P7 (12:45)</th>
+                  <th>P8 (1:30)</th>
+                </tr>
+              </thead>
+              <tbody id="timetable-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: EXAMS -->
+      <section id="tab-exams" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Exams &amp; Results</h2>
+            <p class="page-subtitle">Configure examination sessions, enter subject-wise marks, calculate percentages &amp; grades.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" id="btn-print-term-report-cards">Print Term Report Cards</button>
+            <button class="btn btn-primary" id="btn-create-exam">+ Create Exam</button>
+          </div>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-group">
+            <select class="input-select" id="exam-select">
+              <option value="">Select Examination</option>
+            </select>
+            <select class="input-select" id="exam-class-select"></select>
+            <select class="input-select" id="exam-section-select">
+              <option value="">All Sections</option>
+            </select>
+            <input type="text" class="input-text" id="exam-subject-input" placeholder="Subject (e.g. Mathematics)" style="width: 170px;" />
+            <input type="number" class="input-text" id="exam-max-marks" placeholder="Max Marks" value="100" style="width: 90px;" />
+            <button class="btn btn-sm btn-outline" id="exam-load-btn">Load Roster</button>
+          </div>
+          <div class="filter-count">
+            <button class="btn btn-sm btn-primary hidden" id="btn-save-marks">Save Subject Marks</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-container">
+            <table class="data-table" id="exam-marks-table">
+              <thead>
+                <tr>
+                  <th style="width: 80px;">Roll No</th>
+                  <th>Student Name</th>
+                  <th>Father's Name</th>
+                  <th style="width: 110px;">Max Marks</th>
+                  <th style="width: 130px;">Marks Obtained</th>
+                  <th style="width: 100px;">Percentage</th>
+                  <th style="width: 80px;">Grade</th>
+                  <th style="width: 100px;">Status</th>
+                  <th style="text-align: right; width: 140px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="exam-marks-tbody">
+                <tr><td colspan="9" class="text-center text-muted py-4">Select an exam, class, and subject to enter or view marks.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: PROMOTIONS -->
+      <section id="tab-promotions" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Promote Students to Next Class</h2>
+            <p class="page-subtitle">Batch promote eligible students to next academic session/class, repeat students, or mark graduated.</p>
+          </div>
+        </div>
+
+        <div class="card mb-4">
+          <div class="card-head">
+            <h3>Batch Promotion Engine</h3>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="field">
+                <label>Current / Source Class *</label>
+                <select id="promo-from-class" class="input-select"></select>
+              </div>
+              <div class="field">
+                <label>Current / Source Section</label>
+                <select id="promo-from-section" class="input-select"><option value="">All Sections</option></select>
+              </div>
+              <div class="field">
+                <label>Action / Decision *</label>
+                <select id="promo-action" class="input-select">
+                  <option value="promote">Promote to Next Class</option>
+                  <option value="repeat">Repeat in Current Class</option>
+                  <option value="graduate">Mark as Graduated</option>
+                </select>
+              </div>
+            </div>
+            <div class="row" id="promo-target-row">
+              <div class="field">
+                <label>Target Class *</label>
+                <select id="promo-to-class" class="input-select"></select>
+              </div>
+              <div class="field">
+                <label>Target Section</label>
+                <select id="promo-to-section" class="input-select"><option value="">No Section</option></select>
+              </div>
+              <div class="field">
+                <label>New Academic Session *</label>
+                <input id="promo-new-session" value="2026-2027" class="input-text" />
+              </div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem;">
+              <button class="btn btn-outline" id="btn-promo-load-students">Load Students for Selection</button>
+              <button class="btn btn-primary" id="btn-promo-execute" disabled>Execute Batch Promotion</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mb-4">
+          <div class="card-head" style="display: flex; justify-content: space-between; align-items: center;">
+            <h3>Select Students to Process (<span id="promo-selected-count">0</span> selected)</h3>
+            <label style="font-size: 13px; font-weight: 600; cursor: pointer;">
+              <input type="checkbox" id="promo-select-all" /> Select All
+            </label>
+          </div>
+          <div class="table-container">
+            <table class="data-table" id="promo-students-table">
+              <thead>
+                <tr>
+                  <th style="width: 40px;"></th>
+                  <th>Adm No</th>
+                  <th>Roll No</th>
+                  <th>Student Name</th>
+                  <th>Father Name</th>
+                  <th>Current Status</th>
+                </tr>
+              </thead>
+              <tbody id="promo-students-tbody">
+                <tr><td colspan="6" class="text-center text-muted py-4">Click "Load Students for Selection" to view class roster.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Recent Promotion &amp; Transfer Audit Logs</h3>
+          </div>
+          <div class="table-container">
+            <table class="data-table" id="promo-logs-table">
+              <thead>
+                <tr>
+                  <th>Date &amp; Time</th>
+                  <th>Student</th>
+                  <th>From Class</th>
+                  <th>To Class</th>
+                  <th>Action</th>
+                  <th>Session</th>
+                </tr>
+              </thead>
+              <tbody id="promo-logs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: DISCIPLINE -->
+      <section id="tab-discipline" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Discipline</h2>
+            <p class="page-subtitle">Track disciplinary infractions, warnings, counseling sessions, and suspensions.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btn-add-discipline-incident">+ Log Disciplinary Incident</button>
+          </div>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-group">
+            <select class="input-select" id="disc-filter-type">
+              <option value="">All Incident Types</option>
+              <option value="misbehavior">Misbehavior</option>
+              <option value="fighting">Fighting / Physical Altercation</option>
+              <option value="late_arrival">Late Arrival</option>
+              <option value="unexcused_absence">Unexcused Absence</option>
+              <option value="warning">Official Warning</option>
+              <option value="counseling">Counseling Session</option>
+              <option value="suspension">Suspension</option>
+              <option value="other">Other Violation</option>
+            </select>
+            <input type="search" class="input-text" id="disc-filter-search" placeholder="Filter by student name or adm no..." style="width: 250px;" />
+          </div>
+          <div class="filter-count">Total Incidents: <strong id="disc-total-count">0</strong></div>
+        </div>
+
+        <div class="card">
+          <div class="table-container">
+            <table class="data-table" id="discipline-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Student</th>
+                  <th>Class / Roll</th>
+                  <th>Incident Type</th>
+                  <th>Action Taken</th>
+                  <th>Reported By</th>
+                  <th>Incident Notes</th>
+                  <th style="text-align: right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="discipline-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: SETTINGS -->
+      <section id="tab-settings" class="tab-pane">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Settings</h2>
+            <p class="page-subtitle">Configure school branding, official bank account details on vouchers, and security.</p>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <!-- CARD 1: SCHOOL INFO -->
+          <div class="card">
+            <div class="card-head">
+              <h3>School Profile Details</h3>
+            </div>
+            <form id="settings-school-form" class="card-body">
+              <div class="field">
+                <label for="set-school-name">School / Institute Name</label>
+                <input id="set-school-name" required />
+              </div>
+              <div class="field">
+                <label for="set-school-tagline">Motto / Tagline</label>
+                <input id="set-school-tagline" />
+              </div>
+              <div class="row">
+                <div class="field">
+                  <label for="set-school-phone">Phone Number</label>
+                  <input id="set-school-phone" />
+                </div>
+                <div class="field">
+                  <label for="set-school-email">Email Address</label>
+                  <input id="set-school-email" type="email" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="set-school-address">Campus Address</label>
+                <textarea id="set-school-address" rows="2"></textarea>
+              </div>
+              <div class="row">
+                <div class="field">
+                  <label for="set-currency">Currency Symbol</label>
+                  <input id="set-currency" value="Rs." style="max-width: 100px" />
+                </div>
+                <div class="field">
+                  <label for="set-session">Active Academic Session</label>
+                  <input id="set-session" value="2025-2026" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Save School Profile</button>
+            </form>
+          </div>
+
+          <!-- CARD 2: BANK & VOUCHER CONFIG -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Voucher &amp; Bank Deposit Settings</h3>
+            </div>
+            <form id="settings-bank-form" class="card-body">
+              <div class="field">
+                <label for="set-bank-name">Bank Name</label>
+                <input id="set-bank-name" placeholder="e.g. Meezan Bank Ltd." />
+              </div>
+              <div class="field">
+                <label for="set-account-title">Account Title</label>
+                <input id="set-account-title" placeholder="e.g. AlShams Education Foundation" />
+              </div>
+              <div class="row">
+                <div class="field">
+                  <label for="set-account-number">Account Number</label>
+                  <input id="set-account-number" placeholder="0101-0102030405" />
+                </div>
+                <div class="field">
+                  <label for="set-iban">IBAN</label>
+                  <input id="set-iban" placeholder="PK12MEZN0001010102030405" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="set-instructions">Payment Terms &amp; Instructions on Voucher</label>
+                <textarea id="set-instructions" rows="3"></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Bank &amp; Voucher Settings</button>
+            </form>
+          </div>
+
+          <!-- CARD 3: ADMIN SECURITY -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Admin Security &amp; Credentials</h3>
+            </div>
+            <form id="settings-password-form" class="card-body">
+              <div class="field">
+                <label for="pwd-current">Current Password</label>
+                <input id="pwd-current" type="password" required />
+              </div>
+              <div class="field">
+                <label for="pwd-new">New Password</label>
+                <input id="pwd-new" type="password" minlength="6" required />
+              </div>
+              <div class="field">
+                <label for="pwd-confirm">Confirm New Password</label>
+                <input id="pwd-confirm" type="password" minlength="6" required />
+              </div>
+              <button type="submit" class="btn btn-outline">Change Admin Password</button>
+            </form>
+          </div>
+
+          <!-- CARD 4: DATA BACKUP & RECOVERY -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Data Backup &amp; Recovery</h3>
+            </div>
+            <div class="card-body">
+              <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">
+                Safeguard all school records, student profiles, fee collections, and staff data with an instant offline backup of the SQLite database.
+              </p>
+              <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                <a href="#" class="btn btn-primary" id="btn-download-backup" onclick="event.preventDefault(); downloadFile('/settings/backup/download', 'alshams_backup.db')">
+                  <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" style="margin-right: 6px;">
+                    <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                  </svg>
+                  Download SQLite Database Backup
+                </a>
+                <button type="button" class="btn btn-outline" id="btn-create-snapshot">
+                  Create Local Snapshot
+                </button>
+              </div>
+              <div id="backup-snapshot-list" style="margin-top: 10px; border-top: 1px dashed var(--border-color, #e2e8f0); padding-top: 10px;">
+                <h4 style="font-size: 13px; margin: 0 0 8px 0; color: #475569;">Available Database Snapshots:</h4>
+                <div id="snapshot-items" style="font-size: 12px; color: #64748b;">Loading snapshots...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- TOAST NOTIFICATIONS -->
+<!-- ======================================================== -->
+<div id="toast-container" class="toast-container"></div>
+
+<!-- ======================================================== -->
+<!-- MODAL CONTAINER -->
+<!-- ======================================================== -->
+<div id="modal-backdrop" class="modal-backdrop hidden">
+  <div class="modal" id="modal-container">
+    <div class="modal-header">
+      <h3 id="modal-title">Modal Title</h3>
+      <button class="btn-icon modal-close" id="modal-close-btn">&times;</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- PRINTABLE CONTAINER FOR PDF/PRINT PREVIEW -->
+<!-- ======================================================== -->
+<div id="print-view-container" class="print-view-container"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

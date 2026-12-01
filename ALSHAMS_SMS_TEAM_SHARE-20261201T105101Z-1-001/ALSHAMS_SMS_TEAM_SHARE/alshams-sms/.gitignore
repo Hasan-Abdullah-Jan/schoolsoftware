@@ -1,0 +1,32 @@
+# Secrets — never commit
+.env
+credentials.txt
+
+# Database
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Python
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Editor/OS
+.vscode/
+.idea/
+Thumbs.db
+
+# PyInstaller desktop build output (see packaging/build.bat)
+/build/
+/dist/
+/Installation/
+/Installation alshams sms/
+Installation*.zip
+*.zip
+*.backup
+backups/
+*.spec
+scratch/

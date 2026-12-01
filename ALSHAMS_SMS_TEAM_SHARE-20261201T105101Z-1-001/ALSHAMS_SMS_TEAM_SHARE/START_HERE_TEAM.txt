@@ -1,0 +1,21 @@
+AlShams School Management System - team copy
+=============================================
+
+This folder has the full source code with TEST data only (made-up students and
+teachers). No real school data is included.
+
+Just try the app (no setup):
+  Extract alshams-sms\AlShamsSMS-Standalone.zip, run AlShamsSMS.exe.
+  Login: admin@alshams.edu.pk / ChangeMe123
+
+Work on the code (needs Python 3.11):
+  cd alshams-sms
+  python -m venv venv
+  venv\Scripts\pip install -r requirements.txt
+  start_server.bat          (or: venv\Scripts\python -m uvicorn app.main:app --reload)
+  open http://127.0.0.1:8000/   (same login as above)
+
+Read first: alshams-sms\README.md, HANDOFF.md (state + priorities), CHANGELOG.md.
+Build the one-click package: packaginguild.bat
+alshams.db is the test database; it is not in git (.gitignore). Never put real
+school data in this folder or in git.
