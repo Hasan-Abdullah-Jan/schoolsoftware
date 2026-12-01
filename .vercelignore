@@ -1,0 +1,6 @@
+ALSHAMS_SMS_TEAM_SHARE-*
+tests
+data
+*.db
+__pycache__
+.pytest_cache
