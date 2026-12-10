@@ -2,7 +2,7 @@ import { $, $$, api, avatar, badge, barChart, bindRowLinks, busy, confirmBox, de
   icon, isRole, kpi, modal, money, monthLabel, on, pctf, ring, route, sectionOptions, setQuery, shiftMonth, state, table, thisMonth,
   toast, today, num } from "../core.js";
 
-const TABS = [["", "Overview"], ["collect", "Receive fee"], ["vouchers", "Vouchers"], ["defaulters", "Defaulters"], ["daybook", "Day book"], ["plan", "Fee plan"]];
+const TABS = [["", "Overview"], ["collect", "Receive fee"], ["vouchers", "Vouchers"], ["yearly", "Yearly record"], ["defaulters", "Defaulters"], ["daybook", "Day book"], ["plan", "Fee plan"]];
 const head = (active, sub = "") => `<div class="page-head"><div><span class="eyebrow">Money</span><h1>Fees</h1>${sub ? `<p>${sub}</p>` : ""}</div>
   <div class="actions"><a class="btn gold" href="#/fees/collect">${icon("wallet")} Receive fee</a></div></div>
   <div class="tabs">${TABS.filter(([k]) => k !== "plan" || isRole("principal", "accountant")).map(([k, l]) => `<a href="#/fees${k ? "/" + k : ""}" class="${k === active ? "on" : ""}">${l}</a>`).join("")}</div>`;
@@ -167,7 +167,7 @@ route("/fees/defaulters", async ({ el, query }) => {
   el.innerHTML = head("defaulters") + `<div class="row wrap" style="gap:10px;margin-bottom:16px">
       <select class="input" id="sec" style="width:auto">${sectionOptions(query.section, { all: true })}</select>
       <select class="input" id="months" style="width:auto">${[[1, "1+ overdue voucher"], [2, "2+ overdue"], [3, "3+ overdue"]].map(([v, l]) => `<option value="${v}" ${String(v) === String(months) ? "selected" : ""}>${l}</option>`).join("")}</select>
-      <input class="input" id="min" type="number" placeholder="Min. amount" value="${min > 1 ? min : ""}" style="width:150px"><div class="grow"></div><button class="btn" onclick="window.print()">${icon("printer")} Print list</button></div>
+      <input class="input" id="min" type="number" placeholder="Min. amount" value="${min > 1 ? min : ""}" style="width:150px"><div class="grow"></div><button class="btn" onclick="window.print()">${icon("printer")} Print list</button><a class="btn" href="#/print/defaulter-letters?min=${min}&months=${months}${query.section ? `&section=${query.section}` : ""}" target="_blank">${icon("file")} Print letters to parents</a></div>
     <div class="grid g3" style="margin-bottom:16px">${kpi({ label: "Families with overdue fees", value: num(d.count), ic: "users" })}${kpi({ label: "Total overdue", value: money(d.total_due), ic: "alert", tone: "gold" })}${kpi({ label: "Average", value: money(d.count ? d.total_due / d.count : 0), ic: "wallet", tone: "soft" })}</div>
     <div class="card flush">${table([{ label: "Student", render: (r) => `<b>${e(r.name)}</b><br><small class="muted">${e(r.section)} · ${e(r.admission_no)}${r.status !== "active" ? " · " + e(r.status) : ""}</small>` },
       { label: "Overdue", num: true, render: (r) => `<b style="color:var(--red)">${money(r.due)}</b><br><small class="muted">${r.vouchers} voucher${r.vouchers > 1 ? "s" : ""}</small>` },
@@ -207,4 +207,21 @@ route("/fees/plan", async ({ el }) => {
     submit: async (v) => { const body = { ...v, class_id: v.class_id ? Number(v.class_id) : null, is_active: v.is_active ?? true }; await api(h.id ? `/fee-heads/${h.id}` : "/fee-heads", { method: h.id ? "PATCH" : "POST", body }); toast("Saved."); go("#/fees/plan"); } });
   $("#add")?.addEventListener("click", () => form());
   on(el, "click", "[data-h]", (ev, b) => form(heads.find((h) => h.id === Number(b.dataset.h))));
+}, { roles: ["principal", "accountant"] });
+
+
+// ───────── yearly fee record ─────────
+route("/fees/yearly", async ({ el, query }) => {
+  const sec = query.section || state.structure.classes[0]?.sections[0]?.id;
+  if (!sec) { el.innerHTML = head("yearly") + empty("No classes yet"); return; }
+  const d = await api(`/fees/yearly?section_id=${sec}`);
+  const cell = (v) => !v ? `<td style="text-align:center;color:var(--line)">·</td>` : `<td title="${money(v.paid)} of ${money(v.total)}" style="text-align:center"><span class="dotcell ${v.status}">${v.status === "paid" ? "✓" : v.status === "partial" ? "½" : v.status === "overdue" ? "!" : "–"}</span></td>`;
+  el.innerHTML = head("yearly", "Every student's fee for every month of the year, on one screen.") + `<div class="row wrap" style="gap:10px;margin-bottom:16px"><select class="input" id="sec" style="width:auto">${sectionOptions(sec)}</select>
+      <div class="row wrap" style="gap:6px"><span class="dotcell paid">✓</span><small>paid</small><span class="dotcell partial">½</span><small>part</small><span class="dotcell overdue">!</span><small>overdue</small><span class="dotcell unpaid">–</span><small>not due yet</small></div><div class="grow"></div><button class="btn" onclick="window.print()">${icon("printer")} Print</button></div>
+    <div class="grid g3" style="margin-bottom:16px">${kpi({ label: `Billed · ${e(d.section)} · ${e(d.year)}`, value: money(d.totals.billed), ic: "receipt" })}${kpi({ label: "Paid", value: money(d.totals.paid), ic: "check", tone: "gold" })}${kpi({ label: "Due", value: money(d.totals.due), ic: "alert", tone: "soft" })}</div>
+    <div class="card flush"><div class="table-wrap"><table class="t" style="font-size:12.5px"><thead><tr><th>Student</th>${d.months.map((m) => `<th style="text-align:center;padding:12px 6px">${m.label}</th>`).join("")}<th class="num">Other</th><th class="num">Paid</th><th class="num">Due</th></tr></thead>
+      <tbody>${d.students.map((s) => `<tr class="click" data-href="#/fees/collect/${s.id}"><td style="white-space:nowrap"><b>${e(s.name)}</b><br><small class="muted">${e(s.admission_no)}</small></td>${d.months.map((m) => cell(s.months[m.period])).join("")}
+        <td class="num">${s.other.total ? money(s.other.total) : "—"}</td><td class="num">${money(s.paid)}</td><td class="num">${s.due ? `<b style="color:var(--red)">${money(s.due)}</b>` : "—"}</td></tr>`).join("") || `<tr><td colspan="${d.months.length + 4}">${empty("No students")}</td></tr>`}</tbody></table></div></div>`;
+  bindRowLinks(el);
+  $("#sec").onchange = (ev) => go(`#/fees/yearly?section=${ev.target.value}`);
 }, { roles: ["principal", "accountant"] });

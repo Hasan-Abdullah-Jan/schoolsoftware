@@ -75,8 +75,14 @@ route("/students/new", async ({ el, query }) => {
         <label class="field"><span>Class & section <i>*</i></span><select class="input" name="section_id" required><option value="">Choose…</option>${sectionOptions(query.section)}</select><small class="hint" id="seat"></small></label>
         ${fieldHtml({ name: "dob", label: "Date of birth", type: "date" })}
         ${fieldHtml({ name: "b_form", label: "B-Form no.", placeholder: "42101-1234567-1" })}
+        ${fieldHtml({ name: "mother_name", label: "Mother's name" })}
+        <label class="field"><span>Photo</span><div class="row" style="gap:10px"><div class="avatar" id="ph-prev" style="width:42px;height:42px">${icon("users")}</div><input class="input" type="file" name="photo" accept="image/*" style="padding-top:9px"></div></label>
       </div><div id="dupe"></div>
       <details class="more mt"><summary>More details (optional)</summary><div class="form-grid mt">
+        ${fieldHtml({ name: "religion", label: "Religion", value: "Islam" })}${fieldHtml({ name: "nationality", label: "Nationality", value: "Pakistani" })}
+        ${fieldHtml({ name: "place_of_birth", label: "Place of birth" })}${fieldHtml({ name: "previous_class", label: "Last class passed" })}
+        ${fieldHtml({ name: "leaving_certificate_no", label: "Previous school's leaving cert. no." })}
+        ${fieldHtml({ name: "emergency_name", label: "Emergency contact name" })}${fieldHtml({ name: "emergency_phone", label: "Emergency contact phone" })}
         ${fieldHtml({ name: "previous_school", label: "Previous school" })}${fieldHtml({ name: "blood_group", label: "Blood group", type: "select", options: ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((x) => [x, x]), placeholder: "—" })}
         ${fieldHtml({ name: "address", label: "Home address", full: true })}
         ${fieldHtml({ name: "medical_notes", label: "Medical notes (private)", type: "textarea", full: true, hint: "Visible only to the principal and class teacher." })}
@@ -91,7 +97,9 @@ route("/students/new", async ({ el, query }) => {
     <div class="stack">
       <div class="card"><h3>Fees</h3><div class="stack mt" style="gap:14px">
         <div class="notice-bar" id="fee-info">${icon("wallet")}<span>Choose a class to see the monthly fee.</span></div>
-        ${isRole("principal") ? fieldHtml({ name: "concession", label: "Monthly concession (Rs)", type: "number", value: 0, min: 0 }) + fieldHtml({ name: "concession_reason", label: "Concession reason", placeholder: "e.g. Staff child, merit" }) : ""}
+        ${isRole("principal") ? fieldHtml({ name: "tuition_override", label: "Custom monthly tuition (Rs)", type: "number", min: 0, hint: "Leave empty to use the class fee." }) + fieldHtml({ name: "concession", label: "Monthly concession (Rs)", type: "number", value: 0, min: 0 }) + fieldHtml({ name: "concession_reason", label: "Concession reason", placeholder: "e.g. Staff child, merit" }) : ""}
+        ${fieldHtml({ name: "transport_fee", label: "Transport fee per month (Rs)", type: "number", value: 0, min: 0, hint: "Added to every monthly voucher." })}
+        ${fieldHtml({ name: "transport_route", label: "Transport route / van", placeholder: "e.g. Route 2 · North Nazimabad" })}
         ${fieldHtml({ name: "admission_fee", label: "Admission fee to charge now (Rs)", type: "number", value: 0, min: 0, hint: "Creates a voucher you can collect right away." })}
         ${fieldHtml({ name: "create_login", label: "Create a student/parent login", type: "checkbox", value: true })}
       </div></div>
@@ -123,6 +131,7 @@ route("/students/new", async ({ el, query }) => {
   }, 400);
   ["g_phone", "g_cnic"].forEach((n) => f[n].addEventListener("input", sibCheck));
   f.addEventListener("submit", (ev) => ev.preventDefault());
+  f.photo.addEventListener("change", async () => { const file = f.photo.files[0]; if (!file) return; try { $("#ph-prev").innerHTML = `<img src="${await resizeImage(file, 120)}" alt="">`; } catch (err) { toast(err.message, "error"); f.photo.value = ""; } });
   $("#adm-go").onclick = (ev) => {
     ev.preventDefault();
     const need = ["name", "father_name", "gender", "section_id", "g_phone"];
@@ -134,6 +143,12 @@ route("/students/new", async ({ el, query }) => {
         address: f.address.value.trim(), medical_notes: f.medical_notes.value.trim(), admission_fee: Number(f.admission_fee.value) || 0,
         create_login: f.create_login.checked, concession: f.concession ? Number(f.concession.value) || 0 : 0,
         concession_reason: f.concession_reason?.value.trim() || "", application_id: f.dataset.app ? Number(f.dataset.app) : null,
+        tuition_override: f.tuition_override && f.tuition_override.value !== "" ? Number(f.tuition_override.value) : null,
+        transport_fee: Number(f.transport_fee.value) || 0, transport_route: f.transport_route.value.trim(), mother_name: f.mother_name.value.trim(),
+        religion: f.religion.value.trim(), nationality: f.nationality.value.trim(), place_of_birth: f.place_of_birth.value.trim(),
+        previous_class: f.previous_class.value.trim(), leaving_certificate_no: f.leaving_certificate_no.value.trim(),
+        emergency_name: f.emergency_name.value.trim(), emergency_phone: f.emergency_phone.value.trim(),
+        photo: f.photo.files[0] ? await resizeImage(f.photo.files[0]) : "",
         guardian: { id: guardianId, name: f.father_name.value.trim(), relation: f.g_relation.value, phone: f.g_phone.value.trim(), cnic: f.g_cnic.value.trim(), occupation: f.g_occupation.value.trim(), address: f.address.value.trim() } };
       const r = await api("/students", { method: "POST", body });
       await loadStructure(true);
@@ -159,7 +174,7 @@ route("/students/:id", async ({ params, query, el }) => {
   <div class="card hero" style="padding:24px"><div class="pattern"></div><div class="row between wrap" style="gap:18px">
     <div class="row" style="gap:18px">${avatar(s.name, s.photo, "xl")}<div><span class="eyebrow" style="color:var(--gold-300)">${e(s.admission_no)} ${s.status !== "active" ? "· " + e(s.status) : ""}</span><h1>${e(s.name)}</h1>
       <p class="muted mt-s">${s.section ? `${e(s.section.label)}${s.section.roll_no ? " · Roll " + s.section.roll_no : ""}` : ""}${s.father_name ? ` · s/o ${e(s.father_name)}` : ""}${s.guardian?.phone ? ` · <a style="color:var(--gold-300)" href="tel:${e(s.guardian.phone)}">${e(s.guardian.phone)}</a>` : ""}</p></div></div>
-    <div class="actions">${s.fees && office ? `<a class="btn gold" href="#/fees/collect/${s.id}">${icon("wallet")} Receive fee</a>` : ""}${office ? `<button class="btn" id="edit">${icon("edit")} Edit</button>` : ""}
+    <div class="actions">${s.fees && office ? `<a class="btn gold" href="#/fees/collect/${s.id}">${icon("wallet")} Receive fee</a>` : ""}${office ? `<button class="btn" id="edit">${icon("edit")} Edit</button><a class="btn" href="#/print/student/${s.id}" target="_blank" title="Print admission record">${icon("printer")}</a>` : ""}
       ${isRole("principal", "teacher") ? `<button class="btn" id="note">${icon("plus")} Add note</button>` : ""}${admin ? `<button class="btn" id="more">•••</button>` : ""}</div></div></div>
   <div class="grid g4 mt">
     ${kpi({ label: "Attendance this year", value: pctf(s.attendance.percent), sub: `${s.attendance.absent} absent · ${s.attendance.late} late · ${s.attendance.days} days`, ic: "checksq" })}
@@ -174,7 +189,9 @@ route("/students/:id", async ({ params, query, el }) => {
     const g = s.guardian;
     const kv = (k, v) => `<div class="row between li"><small>${k}</small><b style="text-align:right">${v || "—"}</b></div>`;
     T.innerHTML = `<div class="grid g3">
-      <div class="card"><h3>Personal</h3><div class="list mt-s">${kv("Gender", e(s.gender))}${kv("Date of birth", s.dob ? fdate(s.dob) : "")}${kv("B-Form", e(s.b_form))}${kv("Blood group", e(s.blood_group))}${kv("Admitted", s.admission_date ? fdate(s.admission_date) : "")}${kv("Previous school", e(s.previous_school))}${kv("Address", e(s.address))}</div>
+      <div class="card"><h3>Personal & admission</h3><div class="list mt-s">${kv("Gender", e(s.gender))}${kv("Date of birth", s.dob ? fdate(s.dob) : "")}${kv("Place of birth", e(s.place_of_birth))}${kv("B-Form", e(s.b_form))}${kv("Mother", e(s.mother_name))}${kv("Religion · Nationality", [s.religion, s.nationality].filter(Boolean).map(e).join(" · "))}${kv("Blood group", e(s.blood_group))}
+        ${kv("Admitted", s.admission_date ? fdate(s.admission_date) + (s.admission_class ? " · " + e(s.admission_class) : "") : "")}${kv("Previous school", e([s.previous_school, s.previous_class].filter(Boolean).join(" · ")))}${kv("Emergency contact", e([s.emergency_name, s.emergency_phone].filter(Boolean).join(" · ")))}
+        ${s.transport_route || s.transport_fee ? kv("Transport", e(s.transport_route || "") + (s.transport_fee ? ` · ${money(s.transport_fee)}/mo` : "")) : ""}${s.tuition_override !== null && s.tuition_override !== undefined ? kv("Custom tuition", money(s.tuition_override) + "/mo") : ""}${kv("Address", e(s.address))}</div>
         ${s.medical_notes ? `<div class="notice-bar red mt">${icon("heart")}<div><b>Medical:</b> ${e(s.medical_notes)}</div></div>` : ""}</div>
       <div class="card"><h3>Family</h3><div class="list mt-s">${g ? kv(e(g.relation), e(g.name)) + kv("Phone", g.phone ? `<a href="tel:${e(g.phone)}">${e(g.phone)}</a>` : "") + kv("CNIC", e(g.cnic)) + kv("Occupation", e(g.occupation)) : `<div class="li muted">No guardian details yet.</div>`}</div>
         ${s.siblings.length ? `<div class="mt"><small class="muted">Siblings in school</small>${s.siblings.map((x) => `<a class="li" href="#/students/${x.id}"><div class="who">${avatar(x.name)}<div><b>${e(x.name)}</b><small>${e(x.admission_no)}</small></div></div>${x.status !== "active" ? badge(x.status) : ""}</a>`).join("")}</div>` : ""}</div>
@@ -245,14 +262,22 @@ function editStudent(s) {
     fields: [{ name: "name", label: "Full name", required: true, value: s.name }, { name: "father_name", label: "Father's name", value: s.father_name },
       { name: "gender", label: "Gender", type: "select", options: [["Male", "Male"], ["Female", "Female"]], value: s.gender }, { name: "dob", label: "Date of birth", type: "date", value: s.dob },
       { name: "b_form", label: "B-Form", value: s.b_form }, { name: "blood_group", label: "Blood group", value: s.blood_group },
+      { name: "mother_name", label: "Mother's name", value: s.mother_name }, { name: "admission_date", label: "Admission date", type: "date", value: s.admission_date },
+      { name: "religion", label: "Religion", value: s.religion }, { name: "nationality", label: "Nationality", value: s.nationality },
+      { name: "place_of_birth", label: "Place of birth", value: s.place_of_birth }, { name: "previous_class", label: "Last class passed", value: s.previous_class },
       { name: "g_phone", label: "Parent mobile", value: g.phone }, { name: "g_cnic", label: "Parent CNIC", value: g.cnic },
+      { name: "g_occupation", label: "Parent occupation", value: g.occupation }, { name: "g_alt", label: "Second phone", value: g.alt_phone },
+      { name: "emergency_name", label: "Emergency contact", value: s.emergency_name }, { name: "emergency_phone", label: "Emergency phone", value: s.emergency_phone },
       { name: "address", label: "Address", value: s.address, full: true }, { name: "previous_school", label: "Previous school", value: s.previous_school },
-      ...(isRole("principal") ? [{ name: "concession", label: "Monthly concession (Rs)", type: "number", value: s.concession ?? 0, min: 0 }, { name: "concession_reason", label: "Concession reason", value: s.concession_reason }] : []),
+      { name: "transport_route", label: "Transport route", value: s.transport_route }, { name: "transport_fee", label: "Transport fee / month (Rs)", type: "number", value: s.transport_fee ?? 0, min: 0 },
+      ...(isRole("principal") ? [{ name: "tuition_override", label: "Custom monthly tuition (Rs)", type: "number", value: s.tuition_override ?? "", min: 0, hint: "Empty = class fee", nullable: true }, { name: "concession", label: "Monthly concession (Rs)", type: "number", value: s.concession ?? 0, min: 0 }, { name: "concession_reason", label: "Concession reason", value: s.concession_reason }] : []),
       ...(s.medical_notes !== null ? [{ name: "medical_notes", label: "Medical notes (private)", type: "textarea", value: s.medical_notes, full: true }] : []),
       { name: "photo", label: "Photo (optional)", type: "file", full: true }],
     submit: async (v, form) => {
-      const body = { ...v }; delete body.g_phone; delete body.g_cnic; delete body.photo;
-      body.guardian = { name: g.name || v.father_name, phone: v.g_phone || "", cnic: v.g_cnic || "" };
+      const body = { ...v }; ["g_phone", "g_cnic", "g_occupation", "g_alt", "photo"].forEach((k) => delete body[k]);
+      if (body.transport_fee === null) body.transport_fee = 0;
+      if (body.concession === null) body.concession = 0;
+      body.guardian = { name: g.name || v.father_name, phone: v.g_phone || "", cnic: v.g_cnic || "", occupation: v.g_occupation || "", alt_phone: v.g_alt || "" };
       const file = form.elements.photo.files[0];
       if (file) body.photo = await resizeImage(file);
       await api(`/students/${s.id}`, { method: "PATCH", body }); toast("Saved."); go(`#/students/${s.id}`);
@@ -272,12 +297,13 @@ function moreMenu(btn, s) {
   const old = $(".menu"); if (old) { old.remove(); return; }
   const m = document.createElement("div"); m.className = "menu";
   const active = s.status === "active";
-  m.innerHTML = `${active ? `<button data-a="move">${icon("layers")} Change section</button><button data-a="login">${icon("key")} ${s.has_login ? "Reset" : "Create"} family login</button><button data-a="withdraw">${icon("logout")} Withdraw / graduate</button>` : `<button data-a="readmit">${icon("userplus")} Re-admit</button>`}`;
+  m.innerHTML = `<button data-a="cert">${icon("award")} Issue certificate</button><a href="#/print/idcards?ids=${s.id}" target="_blank">${icon("clipboard")} Print ID card</a>${active ? `<button data-a="move">${icon("layers")} Change section</button><button data-a="login">${icon("key")} ${s.has_login ? "Reset" : "Create"} family login</button><button data-a="withdraw">${icon("logout")} Withdraw / graduate</button>` : `<button data-a="readmit">${icon("userplus")} Re-admit</button>`}`;
   btn.parentElement.style.position = "relative"; btn.parentElement.append(m);
   setTimeout(() => document.addEventListener("click", function h(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("click", h); } }), 0);
   on(m, "click", "[data-a]", async (ev, b) => {
     m.remove();
     const a = b.dataset.a;
+    if (a === "cert") return import("./records.js").then((r) => r.issueCertificate({ id: s.id, name: s.name, admission_no: s.admission_no, status: s.status }, s.status === "active" ? "character" : "leaving"));
     if (a === "move" || a === "readmit") formModal({ title: a === "move" ? "Change section" : "Re-admit student", columns: 1,
       fields: [{ name: "section_id", label: "New class & section", type: "html", html: `<label class="field"><span>Class & section</span><select class="input" name="section_id">${sectionOptions(s.section?.id)}</select></label>` }],
       submit: async (_, form) => { await api(`/students/${s.id}/${a}`, { method: "POST", body: { section_id: Number(form.elements.section_id.value) } }); await loadStructure(true); toast("Done."); go(`#/students/${s.id}`); } });

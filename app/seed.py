@@ -4,6 +4,7 @@
     python -m app.seed --reset  # wipe and reload
 """
 import random
+from collections import defaultdict
 import sys
 from datetime import date, datetime, timedelta
 
@@ -195,6 +196,13 @@ def _seed(db):
             if rng.random() < 0.04:
                 st.medical_notes = rng.choice(["Asthma — inhaler in bag", "Allergic to peanuts", "Wears glasses; sit in front row"])
             st._ability = rng.gauss(68, 13)
+            st.mother_name = rng.choice(["Shazia", "Nadia", "Rubina", "Samina", "Farzana", "Asma", "Uzma", "Kiran", "Saba", "Huma"]) + " " + g.name.split()[-1]
+            st.place_of_birth = rng.choice(["Karachi", "Karachi", "Karachi", "Hyderabad", "Lahore", "Quetta"])
+            st.emergency_name, st.emergency_phone = "Uncle " + rng.choice(FATHERS).split()[0], f"03{rng.randint(0, 4)}{rng.randint(0, 9)}-{rng.randint(1000000, 9999999)}"
+            st.admission_class = c.name if st.admission_date.year == ys else ""
+            if rng.random() < 0.25:
+                st.transport_route = rng.choice(["Route 1 · Gulshan", "Route 2 · North Nazimabad", "Route 3 · Gulistan-e-Jauhar"])
+                st.transport_fee = rng.choice([2500, 3000, 3500])
             st._section = sec
             db.add(st)
             students.append(st)
@@ -280,8 +288,9 @@ def _seed(db):
     mrows = []
     for ex, drift in ((e1, 0), (e2, 1)):
         for c in {c.id: c for _, c, _ in sections}.values():
-            for nm in class_subjects(c.level):
-                db.add(m.ExamSubject(exam_id=ex.id, class_id=c.id, subject_id=subj[nm].id, max_marks=100))
+            for k, nm in enumerate(sorted(class_subjects(c.level))):
+                paper = ex.start_date + timedelta(days=k + (k // 5) * 2)   # one paper a day, skip weekends roughly
+                db.add(m.ExamSubject(exam_id=ex.id, class_id=c.id, subject_id=subj[nm].id, max_marks=100, on=paper))
         for st in students:
             c = sec_class[st._section.id]
             for nm in class_subjects(c.level):
@@ -358,14 +367,19 @@ def _seed(db):
         s, e = month_bounds(yy, mm)
         cur = (yy, mm) == (today.year, today.month)
         last = min(e, today)
-        for cat, desc, lo, hi in [("Utilities", "K-Electric bill", 90000, 160000), ("Utilities", "SSGC gas bill", 8000, 20000),
+        db.add(m.OtherIncome(on=min(last, s + timedelta(days=rng.randint(3, 25))), head="Canteen", description="Canteen contract share",
+                             amount=rng.randint(30, 60) * 1000, method="Cash", recorded_by=acct.id, received_from="Al-Madina Canteen"))
+        if mm in (4, 8, 1):
+            db.add(m.OtherIncome(on=min(last, s + timedelta(days=5)), head="Uniform sales", description="Uniforms & ties",
+                                 amount=rng.randint(40, 90) * 1000, method="Cash", recorded_by=acct.id))
+        for cat, desc, lo, hi in [("Electricity bill", "K-Electric bill", 90000, 160000), ("Gas bill", "SSGC gas bill", 8000, 20000),
                                   ("Rent", "Fast Track Campus rent", 180000, 180000), ("Maintenance", "Repairs & upkeep", 15000, 60000),
                                   ("Stationery", "Office & classroom supplies", 10000, 35000), ("Refreshments", "Staff tea & events", 5000, 15000)]:
             on = s + timedelta(days=rng.randint(0, max(0, (last - s).days)))
             if cur and on > today:
                 continue
             db.add(m.Expense(on=on, category=cat, description=desc, amount=rng.randint(lo // 500, hi // 500) * 500,
-                             method="Bank" if cat in ("Rent", "Utilities") else "Cash", recorded_by=acct.id,
+                             method="Bank" if cat in ("Rent", "Electricity bill", "Gas bill") else "Cash", recorded_by=acct.id,
                              campus_id=fast.id if "Fast" in desc else roza.id))
         if cur:
             continue
@@ -450,6 +464,31 @@ def _seed(db):
                                  ("concern", "Seems distracted in class lately; spoke to parents."),
                                  ("discipline", "Repeatedly late after break. Verbal warning given.")])
         db.add(m.StudentNote(student_id=st.id, kind=kind, text=text, on=today - timedelta(days=rng.randint(2, 40)), by_id=puser.id))
+    sch.opening_cash, sch.opening_bank, sch.opening_date = 150000, 1200000, year.start_date
+    # cash is banked every Saturday, keeping a float in the drawer
+    db.flush()
+    cash_in = defaultdict(int)
+    for row in pay_rows:
+        if row["method"] == "Cash":
+            cash_in[row["received_on"]] += row["amount"]
+    d, pending = year.start_date, 0
+    while d <= today:
+        pending += cash_in.get(d, 0)
+        if d.weekday() == 5 and pending > 60000:
+            dep = (pending - 40000) // 1000 * 1000
+            db.add(m.CashTransfer(on=d, kind="deposit", amount=dep, note="Weekly cash deposit · Meezan Bank", recorded_by=acct.id))
+            pending -= dep
+        d += timedelta(days=1)
+    # final term announced with a date sheet so families can see it
+    e3 = m.Exam(year_id=year.id, name="Final Term", kind="final", start_date=date(ys + 1, 3, 2))
+    db.add(e3)
+    db.flush()
+    for c in {c.id: c for _, c, _ in sections}.values():
+        for k, nm in enumerate(sorted(class_subjects(c.level))):
+            db.add(m.ExamSubject(exam_id=e3.id, class_id=c.id, subject_id=subj[nm].id, max_marks=100,
+                                 on=e3.start_date + timedelta(days=k + (k // 5) * 2)))
+    from app.routers.office import ensure_heads
+    ensure_heads(db)
     db.add(m.AuditLog(user_id=puser.id, action="setup", entity="school", summary="Demo school loaded"))
 
 

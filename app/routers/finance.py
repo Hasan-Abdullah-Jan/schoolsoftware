@@ -28,7 +28,11 @@ def list_expenses(ctx: Ctx = Depends(office_ctx), month: str | None = None, cate
     by_cat = defaultdict(int)
     for e in rows:
         by_cat[e.category] += e.amount
-    return {"month": f"{y}-{mo:02d}", "categories": CATEGORIES, "total": sum(by_cat.values()),
+    from app.routers.office import ensure_heads
+    ensure_heads(db)
+    cats = list(db.scalars(select(m.AccountHead.name).where(m.AccountHead.kind == "expense", m.AccountHead.is_active.is_(True))
+                           .order_by(m.AccountHead.name)))
+    return {"month": f"{y}-{mo:02d}", "categories": cats, "total": sum(by_cat.values()),
             "by_category": sorted([{"category": k, "amount": v} for k, v in by_cat.items()], key=lambda r: -r["amount"]),
             "items": [{"id": e.id, "on": e.on.isoformat(), "category": e.category, "description": e.description,
                        "vendor": e.vendor, "amount": e.amount, "method": e.method, "payslip_id": e.payslip_id}
@@ -83,16 +87,19 @@ def overview(ctx: Ctx = Depends(office_ctx), months: int = 12):
         inc_q = (select(func.coalesce(func.sum(m.Payment.amount), 0)).join(m.Invoice, m.Invoice.id == m.Payment.invoice_id)
                  .where(m.Payment.voided.is_(False), m.Payment.received_on >= s, m.Payment.received_on <= e))
         income = db.scalar(ctx.section_query_filter(inc_q, m.Invoice.section_id))
+        other_income = db.scalar(ctx.campus_filter(select(func.coalesce(func.sum(m.OtherIncome.amount), 0)).where(
+            m.OtherIncome.on >= s, m.OtherIncome.on <= e), m.OtherIncome.campus_id))
         exp_q = ctx.campus_filter(select(m.Expense.category, func.sum(m.Expense.amount))
                                   .where(m.Expense.on >= s, m.Expense.on <= e).group_by(m.Expense.category), m.Expense.campus_id)
         cats = dict(db.execute(exp_q).all())
         salaries = cats.pop("Salaries", 0)
         other = sum(cats.values())
         out.append({"period": f"{y}-{mo:02d}", "label": period_label(f"{y}-{mo:02d}")[:3] + f" {str(y)[2:]}",
-                    "income": income, "salaries": salaries, "expenses": other, "net": income - salaries - other})
+                    "income": income, "other_income": other_income, "salaries": salaries, "expenses": other,
+                    "net": income + other_income - salaries - other})
     ytd = [r for r in out if r["period"] >= f"{ctx.year.start_date:%Y-%m}"]
     return {"months": out,
-            "year": {"income": sum(r["income"] for r in ytd), "salaries": sum(r["salaries"] for r in ytd),
+            "year": {"income": sum(r["income"] for r in ytd), "other_income": sum(r["other_income"] for r in ytd), "salaries": sum(r["salaries"] for r in ytd),
                      "expenses": sum(r["expenses"] for r in ytd), "net": sum(r["net"] for r in ytd)}}
 
 

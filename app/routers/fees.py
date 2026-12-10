@@ -78,8 +78,9 @@ def _due_date(sch: m.School, y: int, mo: int) -> date:
 
 def _build_lines(sch, cls: m.SchoolClass, st: m.Student, heads: list[m.FeeHead], sibling_rank: int):
     lines = []
-    if cls.tuition_fee:
-        lines.append(("Tuition fee", cls.tuition_fee))
+    base_tuition = st.tuition_override if st.tuition_override is not None else (cls.tuition_fee or 0)
+    if base_tuition:
+        lines.append(("Tuition fee", base_tuition))
     chosen = {}
     for h in heads:   # class-specific head replaces an "all classes" head with the same name
         if h.class_id not in (None, cls.id) or (h.campus_id and h.campus_id != cls.campus_id):
@@ -88,7 +89,9 @@ def _build_lines(sch, cls: m.SchoolClass, st: m.Student, heads: list[m.FeeHead],
             chosen[h.name.lower()] = h
     for h in sorted(chosen.values(), key=lambda h: h.name):
         lines.append((h.name, h.amount))
-    tuition = cls.tuition_fee or 0
+    if st.transport_fee:
+        lines.append((f"Transport{(' · ' + st.transport_route) if st.transport_route else ''}"[:100], st.transport_fee))
+    tuition = base_tuition
     if sch.sibling_discount and sibling_rank > 0 and tuition:
         lines.append((f"Sibling discount {sch.sibling_discount}%", -round(tuition * sch.sibling_discount / 100)))
         tuition -= round(tuition * sch.sibling_discount / 100)

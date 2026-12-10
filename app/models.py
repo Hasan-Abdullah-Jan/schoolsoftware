@@ -51,6 +51,9 @@ class School(Base):
         {"min": 0, "grade": "F", "remark": "Needs improvement"},
     ])
     challan_note = Column(Text, default="")
+    opening_cash = Column(Integer, default=0)       # cash in hand when the books were started
+    opening_bank = Column(Integer, default=0)
+    opening_date = Column(Date)
     demo = Column(Boolean, default=False)
 
 
@@ -246,12 +249,24 @@ class Student(Base):
     address = Column(String(255), default="")
     photo = Column(Text, default="")
     blood_group = Column(String(5), default="")
+    mother_name = Column(String(120), default="")
+    religion = Column(String(30), default="Islam")
+    nationality = Column(String(40), default="Pakistani")
+    place_of_birth = Column(String(80), default="")
+    emergency_name = Column(String(120), default="")
+    emergency_phone = Column(String(30), default="")
+    admission_class = Column(String(60), default="")     # class the child joined in
+    previous_class = Column(String(60), default="")
+    leaving_certificate_no = Column(String(40), default="")  # from the previous school
     medical_notes = Column(Text, default="")        # restricted: principal + class teacher
     previous_school = Column(String(150), default="")
     admission_date = Column(Date, default=date.today)
     guardian_id = Column(Integer, ForeignKey("guardians.id"), nullable=True)
     concession = Column(Integer, default=0)         # monthly rupees off tuition
     concession_reason = Column(String(120), default="")
+    tuition_override = Column(Integer, nullable=True)   # custom monthly tuition instead of the class fee
+    transport_fee = Column(Integer, default=0)          # monthly van/bus charge
+    transport_route = Column(String(80), default="")
     status = Column(String(12), default="active")   # active | withdrawn | graduated
     left_on = Column(Date)
     left_reason = Column(String(200), default="")
@@ -592,3 +607,56 @@ class AnnouncementRead(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     read_at = Column(DateTime, default=now)
     __table_args__ = (UniqueConstraint("announcement_id", "user_id"),)
+
+
+# ───────────────────────────── Accounts: heads, other income, certificates ─────────────────────────────
+
+class AccountHead(Base):
+    """School-defined heads for expenses (Electricity, Rent, Welfare…) and other income (Canteen, Uniform…)."""
+    __tablename__ = "account_heads"
+    id = Column(Integer, primary_key=True)
+    name = Column(String(80), nullable=False)
+    kind = Column(String(10), nullable=False, default="expense")   # expense | income
+    is_active = Column(Boolean, default=True)
+    __table_args__ = (UniqueConstraint("name", "kind"),)
+
+
+class OtherIncome(Base):
+    """Money received that is not a student fee: canteen, uniforms, books, donations, rent…"""
+    __tablename__ = "other_income"
+    id = Column(Integer, primary_key=True)
+    campus_id = Column(Integer, ForeignKey("campuses.id"), nullable=True)
+    on = Column(Date, default=date.today, index=True)
+    head = Column(String(80), nullable=False)
+    description = Column(String(200), default="")
+    received_from = Column(String(120), default="")
+    amount = Column(Integer, nullable=False)
+    method = Column(String(20), default="Cash")
+    recorded_by = Column(Integer, ForeignKey("users.id"))
+    created_at = Column(DateTime, default=now)
+
+
+class Certificate(Base):
+    """Issued certificates — school leaving, character, bonafide, provisional — with a permanent register."""
+    __tablename__ = "certificates"
+    id = Column(Integer, primary_key=True)
+    number = Column(String(20), unique=True, nullable=False)
+    student_id = Column(Integer, ForeignKey("students.id"), nullable=False, index=True)
+    kind = Column(String(20), nullable=False)   # leaving | character | bonafide | provisional
+    issued_on = Column(Date, default=date.today)
+    details = Column(JSON, default=dict)        # conduct, reason, last class, dates, remarks…
+    issued_by = Column(Integer, ForeignKey("users.id"))
+    student = relationship("Student")
+    issuer = relationship("User")
+
+
+class CashTransfer(Base):
+    """Cash deposited into the bank (or withdrawn from it) — moves money between the drawer and the bank."""
+    __tablename__ = "cash_transfers"
+    id = Column(Integer, primary_key=True)
+    campus_id = Column(Integer, ForeignKey("campuses.id"), nullable=True)
+    on = Column(Date, default=date.today, index=True)
+    kind = Column(String(10), nullable=False, default="deposit")   # deposit (cash → bank) | withdrawal (bank → cash)
+    amount = Column(Integer, nullable=False)
+    note = Column(String(200), default="")
+    recorded_by = Column(Integer, ForeignKey("users.id"))

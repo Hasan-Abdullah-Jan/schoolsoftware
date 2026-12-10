@@ -1,10 +1,5 @@
 """End-to-end API tests against a freshly seeded demo school (isolated temp database)."""
-import os
-import tempfile
 from datetime import date, timedelta
-
-os.environ["ALSHAMS_DATA"] = tempfile.mkdtemp()
-os.environ["ALSHAMS_DEMO"] = "1"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

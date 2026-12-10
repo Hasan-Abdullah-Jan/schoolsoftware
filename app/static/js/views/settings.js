@@ -55,7 +55,8 @@ async function structureTab(box) {
       <div class="list">${camps.map((c) => `<div class="li"><div class="grow"><b>${e(c.name)}</b><small>${e(c.code)}</small></div><button class="btn sm" data-c="${c.id}">${icon("edit")}</button></div>`).join("")}</div></div>
     <div class="card"><div class="card-head"><h3>Academic years</h3><button class="btn sm primary" id="addy">${icon("plus")} Add year</button></div>
       <div class="list">${years.map((y) => `<div class="li"><div class="grow"><b>${e(y.name)}</b><small>${fdate(y.start)} – ${fdate(y.end)}</small></div>${y.current ? badge("current", "green") : `<button class="btn sm" data-y="${y.id}">Make current</button>`}</div>`).join("")}</div>
-      <p class="muted mt" style="font-size:12.5px">Each year keeps its own class lists, attendance, marks and fees. Students' history is never overwritten.</p></div>
+      <p class="muted mt" style="font-size:12.5px">Each year keeps its own class lists, attendance, marks and fees. Students' history is never overwritten.</p>
+      <a class="btn gold mt" href="#/promotion">${icon("trend")} Promote students to next year</a></div>
     <div class="card"><div class="card-head"><h3>School periods</h3><a class="btn sm" href="#/timetable">${icon("grid")} Timetable</a></div><div class="list">${state.structure.periods.map((p) => `<div class="row between li"><b>${e(p.label)}</b><small>${p.start} – ${p.end}</small></div>`).join("")}</div></div></div>`;
   const campusForm = (c = {}) => formModal({ title: c.id ? "Edit campus" : "Add campus", fields: [{ name: "name", label: "Name", required: true, value: c.name }, { name: "code", label: "Short code", required: true, value: c.code }, { name: "address", label: "Address", full: true }, { name: "phone", label: "Phone" }],
     submit: async (v) => { await api(c.id ? `/campuses/${c.id}` : "/campuses", { method: c.id ? "PATCH" : "POST", body: v }); state.me = await api("/me"); toast("Saved."); go("#/settings?tab=structure"); } });

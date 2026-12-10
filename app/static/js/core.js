@@ -191,8 +191,8 @@ export function confirmBox(message, { title = "Are you sure?", ok = "Confirm", d
       foot: `<button class="btn" data-close>Cancel</button><button class="btn ${danger ? "danger" : "primary"}" id="cb-ok">${e(ok)}</button>`,
       onClose: () => resolve(false) });
     $("#cb-ok", m.el).onclick = () => {
-      if (input) { const v = $("#cb-in", m.el).value.trim(); if (v.length < 3) { $("#cb-in", m.el).classList.add("invalid"); return; } m.close(); resolve(v); return; }
-      m.close(); resolve(true);
+      if (input) { const v = $("#cb-in", m.el).value.trim(); if (v.length < 3) { $("#cb-in", m.el).classList.add("invalid"); return; } resolve(v); m.close(); return; }
+      resolve(true); m.close();   // resolve first: closing fires onClose → resolve(false)
     };
   });
 }
