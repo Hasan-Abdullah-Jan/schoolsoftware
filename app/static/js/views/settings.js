@@ -68,6 +68,7 @@ async function structureTab(box) {
 }
 
 async function usersTab(box) {
+  if (state.me.auth === "supabase") return (await import("./accounts.js")).accountsAdmin(box);
   const rows = await api("/users");
   box.innerHTML = `<div class="notice-bar" style="margin-bottom:16px">${icon("shield")}<div>Staff logins are created from <a href="#/staff">Staff</a>; student & family logins from each student's profile or in bulk below in <a href="#/settings?tab=data">Backup & logins</a>.</div></div>
     <div class="card flush">${table([{ label: "Name", render: (u) => `<b>${e(u.name)}</b><br><small class="muted">${e(u.username)}</small>` }, { label: "Role", render: (u) => badge(u.role, "grey") }, { key: "campus", label: "Campus" },
@@ -86,20 +87,22 @@ async function auditTab(box, query) {
 }
 
 function dataTab(box) {
+  const sbMode = state.me.auth === "supabase";
   box.innerHTML = `<div class="grid g2"><div class="card"><h3>Backup</h3><p class="muted mt-s">Download a complete copy of the school database. Keep one off this computer every week.</p><button class="btn primary mt" id="bk">${icon("download")} Download backup</button>
       ${state.me.school.demo ? `<div class="notice-bar mt">${icon("alert")} This is a demo school. On preview hosting, data may reset when the server restarts.</div>` : ""}</div>
-    <div class="card"><h3>Login slips for a class</h3><p class="muted mt-s">Creates logins for students who don't have one yet and prints slips to send home.</p>
-      <div class="row mt" style="gap:10px"><select class="input" id="sec" style="width:auto">${sectionOptions()}</select><button class="btn" id="slips">${icon("printer")} Create & print</button></div></div></div>`;
+    ${sbMode ? "" : `<div class="card"><h3>Login slips for a class</h3><p class="muted mt-s">Creates logins for students who don't have one yet and prints slips to send home.</p>
+      <div class="row mt" style="gap:10px"><select class="input" id="sec" style="width:auto">${sectionOptions()}</select><button class="btn" id="slips">${icon("printer")} Create & print</button></div></div>`}</div>`;
   $("#bk").onclick = (ev) => busy(ev.currentTarget, () => download("/backup", `alshams-backup-${new Date().toISOString().slice(0, 10)}.db`));
-  $("#slips").onclick = (ev) => busy(ev.currentTarget, async () => {
+  $("#slips")?.addEventListener("click", (ev) => busy(ev.currentTarget, async () => {
     const r = await api(`/sections/${$("#sec").value}/login-slips`, { method: "POST" });
     if (!r.slips.length) return toast("Everyone in this class already has a login. Reset individual logins from their profile.");
     sessionStorage.setItem("alshams.slips", JSON.stringify(r)); window.open("#/print/slips", "_blank");
-  });
+  }));
 }
 
 // ───────── my account (everyone) ─────────
 route("/account", async ({ el }) => {
+  if (state.me.auth === "supabase") return (await import("./accounts.js")).myAccount(el);
   const u = state.me.user;
   el.innerHTML = `<div class="page-head"><div><span class="eyebrow">Account</span><h1>My account</h1><p>${e(u.name)} · ${e(u.username)}</p></div></div>
     ${u.must_change_password ? `<div class="notice-bar" style="margin-bottom:16px">${icon("key")} You're using a temporary password. Please choose your own.</div>` : ""}

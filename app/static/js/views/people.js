@@ -1,5 +1,5 @@
 import { $, $$, api, avatar, badge, bindRowLinks, busy, confirmBox, e, empty, fdate, formModal, go, icon, isRole, kpi, modal, money,
-  on, pctf, route, sectionOptions, state, table, toast, today } from "../core.js";
+  on, pctf, route, sectionOptions, state, table, toast, today, sbMode } from "../core.js";
 
 // ───────── staff ─────────
 route("/staff", async ({ el, query }) => {
@@ -24,7 +24,7 @@ function staffForm(s = null) {
       { name: "phone", label: "Mobile", value: s?.phone }, { name: "email", label: "Email (used for login)", type: "email", value: s?.email }, { name: "cnic", label: "CNIC", value: s?.cnic }, { name: "qualification", label: "Qualification", value: s?.qualification },
       { name: "salary", label: "Basic salary (Rs / month)", type: "number", value: s?.salary ?? "", min: 0, required: true }, { name: "allowances", label: "Allowances (Rs / month)", type: "number", value: s?.allowances ?? 0, min: 0 },
       { name: "join_date", label: "Joining date", type: "date", value: s?.join_date || today() }, { name: "gender", label: "Gender", type: "select", options: [["Male", "Male"], ["Female", "Female"]], value: s?.gender, placeholder: "—" },
-      ...(!s ? [{ name: "login_role", label: "Give a login", type: "select", options: [["teacher", "Yes — teacher"], ["accountant", "Yes — accountant"], ["principal", "Yes — principal / admin"]], placeholder: "No login", hint: "Email (or employee no.) is the username." }] : [])],
+      ...(!s && !sbMode() ? [{ name: "login_role", label: "Give a login", type: "select", options: [["teacher", "Yes — teacher"], ["accountant", "Yes — accountant"], ["principal", "Yes — principal / admin"]], placeholder: "No login", hint: "Email (or employee no.) is the username." }] : [])],
     submit: async (v) => {
       const body = { ...v, campus_id: v.campus_id ? Number(v.campus_id) : null };
       if (s) { delete body.login_role; await api(`/staff/${s.id}`, { method: "PATCH", body }); toast("Saved."); go(`#/staff/${s.id}`); return; }
@@ -39,7 +39,7 @@ function showLogin(l) { modal({ title: "Login created", body: `<div class="card"
 route("/staff/:id", async ({ el, params }) => {
   const s = await api(`/staff/${params.id}`);
   el.innerHTML = `<div class="card hero" style="padding:24px"><div class="pattern"></div><div class="row between wrap" style="gap:16px"><div class="row" style="gap:18px">${avatar(s.name, null, "xl g")}<div><span class="eyebrow" style="color:var(--gold-300)">${e(s.employee_no)}${s.status !== "active" ? " · former" : ""}</span><h1>${e(s.name)}</h1><p class="muted mt-s">${e(s.designation)} · ${e(s.campus)}${s.phone ? ` · ${e(s.phone)}` : ""}</p></div></div>
-    <div class="actions">${s.status === "active" ? `<button class="btn" id="edit">${icon("edit")} Edit</button><button class="btn" id="login">${icon("key")} ${s.login ? "Reset login" : "Give login"}</button><button class="btn danger" id="left">Mark as left</button>` : ""}</div></div></div>
+    <div class="actions">${s.status === "active" ? `<button class="btn" id="edit">${icon("edit")} Edit</button>${sbMode() ? "" : `<button class="btn" id="login">${icon("key")} ${s.login ? "Reset login" : "Give login"}</button>`}<button class="btn danger" id="left">Mark as left</button>` : ""}</div></div></div>
     <div class="grid g4 mt">${kpi({ label: "Attendance this year", value: pctf(s.attendance.percent), sub: `${s.attendance.absent} absent · ${s.attendance.late} late · ${s.attendance.leave} leave`, ic: "checksq" })}${kpi({ label: "Periods per week", value: s.periods_per_week, ic: "grid", tone: "gold" })}
       ${kpi({ label: "Monthly pay", value: s.salary !== undefined ? money(s.salary + s.allowances) : "—", ic: "wallet", tone: "soft" })}${kpi({ label: "Class teacher of", value: s.homeroom.join(", ") || "—", ic: "users" })}</div>
     <div class="grid g3 mt"><div class="card"><h3>Teaches</h3>${s.teaches.length ? `<div class="list mt-s">${s.teaches.map((t) => `<div class="row between li"><b>${e(t.subject)}</b><small>${e(t.section)}</small></div>`).join("")}</div>` : `<p class="muted mt-s">No subjects assigned.</p>`}<a class="btn sm mt" href="#/timetable?teacher=${s.id}">${icon("grid")} Timetable</a></div>
@@ -74,7 +74,7 @@ route("/admissions", async ({ el }) => {
     onOpen: (f, m) => { if (a.id && !a.student_id && a.stage !== "declined") { const b = document.createElement("button"); b.className = "btn gold"; b.innerHTML = `${icon("userplus")} Enroll now`; b.onclick = () => { m.close(); enroll(a); }; $(".modal-foot", m.el).prepend(b); } } });
   const enroll = (a) => formModal({ title: `Enroll ${a.name}`, sub: "Creates the student record, family link, login and admission voucher.", columns: 1,
     fields: [{ name: "section_id", label: "Section", type: "html", html: `<label class="field"><span>Class & section</span><select class="input" name="section_id">${sectionOptions(cls.find((c) => c.id === a.class_id)?.sections[0]?.id)}</select></label>` },
-      { name: "guardian_cnic", label: "Father's CNIC (optional)" }, { name: "admission_fee", label: "Admission fee to charge (Rs)", type: "number", value: 0, min: 0 }, { name: "create_login", label: "Create family login", type: "checkbox", value: true }],
+      { name: "guardian_cnic", label: "Father's CNIC (optional)" }, { name: "admission_fee", label: "Admission fee to charge (Rs)", type: "number", value: 0, min: 0 }, ...(sbMode() ? [] : [{ name: "create_login", label: "Create family login", type: "checkbox", value: true }])],
     ok: "Enroll", submit: async (v, f) => { const r = await api(`/admissions/${a.id}/enroll`, { method: "POST", body: { ...v, section_id: Number(f.elements.section_id.value) } }); await import("../core.js").then((c) => c.loadStructure(true)); toast(`Enrolled · ${r.admission_no}`); if (r.password) showLogin({ username: r.username, password: r.password }); go(`#/students/${r.id}`); } });
   $("#add").onclick = () => form();
   on(el, "click", "[data-app]", (ev, c) => { const a = d.items.find((x) => x.id === Number(c.dataset.app)); a.student_id ? go(`#/students/${a.student_id}`) : form(a); });

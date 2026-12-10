@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session as DB
 from app import models as m
 from app.config import SESSION_DAYS
 from app.db import get_db
-from app.deps import Ctx, current_user, get_ctx
+from app.deps import Ctx, current_user, get_ctx, local_accounts_only
 from app.security import hash_password, make_token, throttle, verify_password
 from app.util import school
 
@@ -22,12 +22,23 @@ def _start_session(db: DB, user: m.User, request: Request, response: Response) -
     return token
 
 
+def _local_only():
+    """Local accounts are switched off once Supabase Auth is configured."""
+    from app import supa
+    if supa.ENABLED:
+        raise HTTPException(410, "Sign in with your school account (email or username) instead.")
+
+
 @router.get("/status")
 def status(db: DB = Depends(get_db)):
     s = db.get(m.School, 1)
     has_users = db.scalar(select(func.count()).select_from(m.User)) > 0
     from app.seed import demo_logins
-    return {"setup_needed": not has_users, "demo": bool(s and s.demo),
+    from app import supa
+    if supa.ENABLED:   # accounts live in Supabase; no local setup wizard or demo logins
+        return {"setup_needed": False, "demo": bool(s and s.demo), "demo_logins": [], "auth": "supabase",
+                "school": {"name": s.name if s else "School", "tagline": s.tagline if s else "", "logo": s.logo if s else ""}}
+    return {"setup_needed": not has_users, "demo": bool(s and s.demo), "auth": "local",
             "demo_logins": demo_logins() if s and s.demo else [],
             "school": {"name": s.name if s else "School", "tagline": s.tagline if s else "",
                        "logo": s.logo if s else ""}}
@@ -44,6 +55,7 @@ class SetupIn(BaseModel):
 
 @router.post("/setup")
 def first_run_setup(body: SetupIn, request: Request, response: Response, db: DB = Depends(get_db)):
+    _local_only()
     if db.scalar(select(func.count()).select_from(m.User)):
         raise HTTPException(409, "This school is already set up.")
     s = school(db)
@@ -69,6 +81,7 @@ def first_run_setup(body: SetupIn, request: Request, response: Response, db: DB 
 
 @router.post("/setup/demo")
 def setup_demo(db: DB = Depends(get_db)):
+    _local_only()
     """First run only: explore the product with a fully populated sample school."""
     if db.scalar(select(func.count()).select_from(m.User)):
         raise HTTPException(409, "This school is already set up.")
@@ -85,6 +98,7 @@ class LoginIn(BaseModel):
 
 @router.post("/auth/login")
 def login(body: LoginIn, request: Request, response: Response, db: DB = Depends(get_db)):
+    _local_only()
     key = body.username.strip().lower()
     wait = throttle.blocked(key)
     if wait:
@@ -107,12 +121,20 @@ def logout(response: Response):
     return {"ok": True}
 
 
+def _public_account(acc):
+    if not acc:
+        return None
+    roles = acc.get("roles") or []
+    return {"id": acc["id"], "username": acc["username"], "email": acc.get("email"), "roles": roles,
+            "is_super_admin": "super_admin" in roles, "can_manage_accounts": bool({"super_admin", "principal"} & set(roles))}
+
+
 def _section_payload(sec: m.Section):
     return {"id": sec.id, "label": sec.label, "class_id": sec.class_id}
 
 
 @router.get("/me")
-def me(ctx: Ctx = Depends(get_ctx)):
+def me(request: Request, ctx: Ctx = Depends(get_ctx)):
     db, u = ctx.db, ctx.user
     s = school(db)
     years = db.scalars(select(m.AcademicYear).order_by(m.AcademicYear.start_date)).all()
@@ -130,6 +152,8 @@ def me(ctx: Ctx = Depends(get_ctx)):
                    "end": y.end_date.isoformat(), "current": y.is_current} for y in years],
         "year": None,
         "today": date.today().isoformat(),
+        "auth": "supabase" if getattr(request.state, "account", None) else "local",
+        "account": _public_account(getattr(request.state, "account", None)),
     }
     try:
         out["year"] = {"id": ctx.year.id, "name": ctx.year.name}
@@ -157,6 +181,7 @@ class PasswordIn(BaseModel):
 @router.post("/me/password")
 def change_password(body: PasswordIn, request: Request, response: Response,
                     u: m.User = Depends(current_user), db: DB = Depends(get_db)):
+    local_accounts_only()
     if not verify_password(body.current, u.password_hash):
         raise HTTPException(400, "Your current password is not correct.")
     if body.new == body.current:
@@ -172,6 +197,7 @@ def change_password(body: PasswordIn, request: Request, response: Response,
 
 @router.post("/me/sign-out-everywhere")
 def sign_out_everywhere(u: m.User = Depends(current_user), db: DB = Depends(get_db)):
+    local_accounts_only()
     u.token_version = (u.token_version or 0) + 1
     db.commit()
     return {"ok": True}

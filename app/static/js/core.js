@@ -1,5 +1,5 @@
 // Core: API client, state, router, UI primitives. No framework, no build step.
-export const state = { me: null, structure: null, campus: null, token: null };
+export const state = { me: null, structure: null, campus: null, token: null, sb: null, config: { auth: "local" } };
 
 // ───────── formatting ─────────
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -80,7 +80,10 @@ export const logoMark = (size = 22) => `<svg width="${size}" height="${size}" vi
 export class ApiError extends Error { constructor(msg, status, data) { super(msg); this.status = status; this.data = data; } }
 export async function api(path, { method = "GET", body, raw = false, form } = {}) {
   const headers = {};
-  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  // Supabase mode: always send the current (auto-refreshed) Supabase access token.
+  let tok = state.token;
+  if (state.sb) { try { tok = (await state.sb.auth.getSession()).data.session?.access_token || null; } catch { tok = null; } }
+  if (tok) headers.Authorization = `Bearer ${tok}`;
   if (state.campus) headers["X-Campus"] = String(state.campus);
   let payload;
   if (form) payload = form;
@@ -93,18 +96,23 @@ export async function api(path, { method = "GET", body, raw = false, form } = {}
   const text = await res.text();
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   if (!res.ok) {
-    if (res.status === 401 && state.token) { signOut(true); }
+    if (res.status === 401 && tok) { signOut(true); }
     let msg = data?.detail ?? data;
     if (msg && typeof msg === "object") msg = msg.message || JSON.stringify(msg);
     if (!msg || typeof msg !== "string" || msg.startsWith("<")) msg = res.status >= 500 ? "Something went wrong on the server. Please try again." : `Request failed (${res.status}).`;
-    throw new ApiError(msg, res.status, data?.detail);
+    const err = new ApiError(msg, res.status, data?.detail);
+    err.code = data?.detail?.code || null;
+    // approval was withdrawn mid-session (suspended, unlinked…): show the account screen
+    if (res.status === 403 && err.code?.startsWith("account_") && state.me) window.dispatchEvent(new CustomEvent("account-blocked"));
+    throw err;
   }
   return data;
 }
 export function setToken(t) { state.token = t; try { t ? localStorage.setItem("alshams.token", t) : localStorage.removeItem("alshams.token"); } catch {} }
-export function signOut(expired = false) {
+export async function signOut(expired = false) {
   setToken(null); state.me = null; state.structure = null;
-  api("/auth/logout", { method: "POST" }).catch(() => {});
+  if (state.sb) { try { await state.sb.auth.signOut({ scope: "local" }); } catch {} }
+  else api("/auth/logout", { method: "POST" }).catch(() => {});
   if (expired) sessionStorage.setItem("alshams.expired", "1");
   location.hash = "#/"; location.reload();
 }
@@ -318,4 +326,5 @@ export const allSections = () => (state.structure?.classes || []).flatMap((c) =>
 export const sectionLabel = (id) => allSections().find((s) => String(s.id) === String(id))?.label || "";
 export const subjectName = (id) => state.structure?.subjects.find((s) => s.id === Number(id))?.name || "";
 export const role = () => state.me?.user.role;
+export const sbMode = () => state.me?.auth === "supabase";   // accounts managed by Supabase Auth
 export const isRole = (...r) => r.includes(role());

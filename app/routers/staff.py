@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 
 from app import models as m
-from app.deps import Ctx, admin_ctx, office_ctx, staff_ctx
+from app.deps import Ctx, admin_ctx, office_ctx, staff_ctx, local_accounts_only
 from app.security import hash_password, temp_password
 from app.util import get_or_404, next_number, pct
 
@@ -112,7 +112,8 @@ def add_staff(body: StaffIn, ctx: Ctx = Depends(admin_ctx)):
     db.add(s)
     db.flush()
     login = None
-    if body.login_role in ("teacher", "accountant", "principal"):
+    from app import supa
+    if body.login_role in ("teacher", "accountant", "principal") and not supa.ENABLED:
         login = _make_staff_login(db, s, body.login_role)
     ctx.audit("create", "staff", s.id, f"{s.name}, {s.designation}")
     db.commit()
@@ -171,6 +172,7 @@ class LoginIn(BaseModel):
 
 @router.post("/staff/{sid}/login")
 def staff_login(sid: int, body: LoginIn, ctx: Ctx = Depends(admin_ctx)):
+    local_accounts_only()
     if body.role not in ("teacher", "accountant", "principal"):
         raise HTTPException(422, "Role must be teacher, accountant or principal.")
     s = get_or_404(ctx.db, m.Staff, sid, "Staff member")

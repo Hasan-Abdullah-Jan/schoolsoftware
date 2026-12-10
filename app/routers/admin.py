@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 
 from app import models as m
 from app.config import DB_PATH
-from app.deps import Ctx, admin_ctx
+from app.deps import Ctx, admin_ctx, local_accounts_only
 from app.security import hash_password, temp_password
 from app.util import get_or_404, school
 
@@ -68,6 +68,7 @@ def save_settings(body: SettingsIn, ctx: Ctx = Depends(admin_ctx)):
 
 @router.get("/users")
 def users(ctx: Ctx = Depends(admin_ctx), role: str = ""):
+    local_accounts_only()
     stmt = select(m.User).order_by(m.User.role, m.User.name)
     if role:
         stmt = stmt.where(m.User.role == role)
@@ -87,6 +88,7 @@ class UserPatch(BaseModel):
 
 @router.patch("/users/{uid}")
 def edit_user(uid: int, body: UserPatch, ctx: Ctx = Depends(admin_ctx)):
+    local_accounts_only()
     u = get_or_404(ctx.db, m.User, uid, "User")
     if u.id == ctx.user.id and (body.active is False or (body.role and body.role != "principal")):
         raise HTTPException(409, "You can't switch off or demote your own account.")
@@ -109,6 +111,7 @@ def edit_user(uid: int, body: UserPatch, ctx: Ctx = Depends(admin_ctx)):
 
 @router.post("/users/{uid}/reset-password")
 def reset_password(uid: int, ctx: Ctx = Depends(admin_ctx)):
+    local_accounts_only()
     u = get_or_404(ctx.db, m.User, uid, "User")
     pw = temp_password()
     u.password_hash, u.must_change_password = hash_password(pw), True

@@ -45,8 +45,10 @@ insert into public.exam_subjects (exam_id, class_id, subject_id, max_marks) valu
   ('20000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 100);
 insert into public.invoices (number, student_id, period, title, due_date, total) values
   ('INV-000001', '10000000-0000-0000-0000-000000000001', '2026-12', 'Fee for December 2026', '2026-12-10', 5000);
-insert into auth.users (id, email) values ('{U1}', 'one@example.com'), ('{U2}', 'two@example.com');
-insert into public.profiles (id, username, full_name) values ('{U1}', 'ali.hassan', 'Ali Hassan');
+-- the sign-up trigger (migration 0008) creates the profiles
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('{U1}', 'one@example.com', '{{"username": "ali.hassan", "full_name": "Ali Hassan"}}'),
+  ('{U2}', 'two@example.com', '{{}}');
 insert into public.audit_logs (action, entity, summary) values ('setup', 'school', 'test');
 """
 
@@ -176,8 +178,8 @@ def test_audit_log_is_append_only(db):
 
 def test_accounts_rules(db):
     _seed(db)
-    assert "violates check constraint" in db.fails(f"insert into public.profiles (id, username) values ('{U2}', 'Has Space')")
-    assert "profiles_username_unique" in db.fails(f"insert into public.profiles (id, username) values ('{U2}', 'ali.hassan')")
+    assert "violates check constraint" in db.fails(f"update public.profiles set username = 'Has Space' where id = '{U2}'")
+    assert "profiles_username_unique" in db.fails(f"update public.profiles set username = 'ali.hassan' where id = '{U2}'")
     assert db.q(f"select status from public.profiles where id = '{U1}'") == "pending"
     db.psql(f"insert into public.registration_requests (user_id, requested_role, full_name) values ('{U1}', 'student', 'Ali Hassan')")
     assert "registration_one_pending" in db.fails(
@@ -198,7 +200,8 @@ def test_documents_need_exactly_one_owner(db):
 
 def test_dashboard_bundle_is_current_and_all_or_nothing(pg):
     bundle = ROOT / "supabase" / "apply_all_migrations.sql"
-    assert bundle.read_text() == build_supabase_bundle.build(), "run: python scripts/build_supabase_bundle.py"
+    for path, text in build_supabase_bundle.outputs().items():
+        assert path.read_text() == text, f"{path.name} is stale — run: python scripts/build_supabase_bundle.py"
     pg.fresh_db("bundle_check")
     pg.psql(file=ROOT / "supabase" / "tests" / "supabase_stub.sql", db="bundle_check")
     pg.psql(file=bundle, db="bundle_check", single_tx=False)

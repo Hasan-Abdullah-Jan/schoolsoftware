@@ -1,6 +1,6 @@
 import { $, $$, api, avatar, badge, bindRowLinks, busy, confirmBox, debounce, e, empty, fdate, fieldHtml, formModal, go,
   icon, isRole, kpi, loadStructure, modal, money, on, pctf, readForm, ring, route, sectionOptions, setQuery, state, table,
-  toast, today, areaChart, MONTHS, parseDate, iso } from "../core.js";
+  toast, today, areaChart, MONTHS, parseDate, iso, sbMode } from "../core.js";
 
 const STATUS = [["active", "Active"], ["withdrawn", "Withdrawn"], ["graduated", "Graduated"], ["all", "Everyone"]];
 
@@ -101,7 +101,7 @@ route("/students/new", async ({ el, query }) => {
         ${fieldHtml({ name: "transport_fee", label: "Transport fee per month (Rs)", type: "number", value: 0, min: 0, hint: "Added to every monthly voucher." })}
         ${fieldHtml({ name: "transport_route", label: "Transport route / van", placeholder: "e.g. Route 2 · North Nazimabad" })}
         ${fieldHtml({ name: "admission_fee", label: "Admission fee to charge now (Rs)", type: "number", value: 0, min: 0, hint: "Creates a voucher you can collect right away." })}
-        ${fieldHtml({ name: "create_login", label: "Create a student/parent login", type: "checkbox", value: true })}
+        ${sbMode() ? `<small class="muted">${icon("shield")} Families create their own account and the school approves it in Users & approvals.</small>` : fieldHtml({ name: "create_login", label: "Create a student/parent login", type: "checkbox", value: true })}
       </div></div>
       <button class="btn primary lg block" id="adm-go">${icon("check")} Admit student</button>
       <a class="btn ghost block" href="#/students">Cancel</a>
@@ -141,7 +141,7 @@ route("/students/new", async ({ el, query }) => {
       const body = { name: f.name.value.trim(), father_name: f.father_name.value.trim(), gender: f.gender.value, section_id: Number(f.section_id.value),
         dob: f.dob.value || null, b_form: f.b_form.value.trim(), previous_school: f.previous_school.value.trim(), blood_group: f.blood_group.value,
         address: f.address.value.trim(), medical_notes: f.medical_notes.value.trim(), admission_fee: Number(f.admission_fee.value) || 0,
-        create_login: f.create_login.checked, concession: f.concession ? Number(f.concession.value) || 0 : 0,
+        create_login: !!f.create_login?.checked, concession: f.concession ? Number(f.concession.value) || 0 : 0,
         concession_reason: f.concession_reason?.value.trim() || "", application_id: f.dataset.app ? Number(f.dataset.app) : null,
         tuition_override: f.tuition_override && f.tuition_override.value !== "" ? Number(f.tuition_override.value) : null,
         transport_fee: Number(f.transport_fee.value) || 0, transport_route: f.transport_route.value.trim(), mother_name: f.mother_name.value.trim(),
@@ -297,7 +297,7 @@ function moreMenu(btn, s) {
   const old = $(".menu"); if (old) { old.remove(); return; }
   const m = document.createElement("div"); m.className = "menu";
   const active = s.status === "active";
-  m.innerHTML = `<button data-a="cert">${icon("award")} Issue certificate</button><a href="#/print/idcards?ids=${s.id}" target="_blank">${icon("clipboard")} Print ID card</a>${active ? `<button data-a="move">${icon("layers")} Change section</button><button data-a="login">${icon("key")} ${s.has_login ? "Reset" : "Create"} family login</button><button data-a="withdraw">${icon("logout")} Withdraw / graduate</button>` : `<button data-a="readmit">${icon("userplus")} Re-admit</button>`}`;
+  m.innerHTML = `<button data-a="cert">${icon("award")} Issue certificate</button><a href="#/print/idcards?ids=${s.id}" target="_blank">${icon("clipboard")} Print ID card</a>${active ? `<button data-a="move">${icon("layers")} Change section</button>${sbMode() ? "" : `<button data-a="login">${icon("key")} ${s.has_login ? "Reset" : "Create"} family login</button>`}<button data-a="withdraw">${icon("logout")} Withdraw / graduate</button>` : `<button data-a="readmit">${icon("userplus")} Re-admit</button>`}`;
   btn.parentElement.style.position = "relative"; btn.parentElement.append(m);
   setTimeout(() => document.addEventListener("click", function h(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("click", h); } }), 0);
   on(m, "click", "[data-a]", async (ev, b) => {

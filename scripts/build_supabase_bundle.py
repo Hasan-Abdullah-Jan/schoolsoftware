@@ -25,11 +25,30 @@ def build() -> str:
     return "".join(parts)
 
 
+# Step bundles for projects that already applied earlier migrations (SQL Editor users).
+STEPS = {"apply_phase3_accounts.sql": "20261212000008_auth_accounts.sql"}
+
+
+def build_step(migration: str) -> str:
+    f = MIGRATIONS / migration
+    return ("-- GENERATED FILE — do not edit. Rebuild with: python scripts/build_supabase_bundle.py\n"
+            f"-- Applies ONLY {migration} in one transaction, for a project that already has the earlier migrations.\n"
+            "-- If anything fails, nothing is changed.\n\nbegin;\n\n" + f.read_text().strip() + "\n\ncommit;\n")
+
+
+def outputs() -> dict:
+    out = {OUT: build()}
+    for name, mig in STEPS.items():
+        out[ROOT / "supabase" / name] = build_step(mig)
+    return out
+
+
 if __name__ == "__main__":
-    text = build()
+    files = outputs()
     if "--check" in sys.argv:
-        ok = OUT.exists() and OUT.read_text() == text
-        print("up to date" if ok else "OUT OF DATE — run: python scripts/build_supabase_bundle.py")
-        sys.exit(0 if ok else 1)
-    OUT.write_text(text)
-    print(f"wrote {OUT.relative_to(ROOT)}")
+        stale = [p.name for p, t in files.items() if not p.exists() or p.read_text() != t]
+        print("up to date" if not stale else f"OUT OF DATE: {stale} — run: python scripts/build_supabase_bundle.py")
+        sys.exit(1 if stale else 0)
+    for p, t in files.items():
+        p.write_text(t)
+        print(f"wrote {p.relative_to(ROOT)}")

@@ -24,7 +24,7 @@ const NAV = {
     ["People", [["#/students", "users", "Students"], ["#/records", "clipboard", "Student records"], ["#/admissions", "userplus", "Admissions"], ["#/certificates", "award", "Certificates"], ["#/staff", "briefcase", "Staff"]]],
     ["Academics", [["#/classes", "layers", "Classes & subjects"], ["#/timetable", "grid", "Timetable"], ["#/homework", "book", "Homework"], ["#/exams", "award", "Exams & results"]]],
     ["Money", [["#/fees", "wallet", "Fees"], ["#/finance", "trend", "Finance"]]],
-    ["System", [["#/settings", "settings", "Settings"]]],
+    ["System", [["#/settings", "settings", "Settings"], ["#/settings?tab=users", "shield", "Users & approvals", "registrations"]]],
   ],
   accountant: [
     ["", [["#/", "home", "Today"]]],
@@ -176,6 +176,10 @@ export async function refreshCounts() {
       const n = leave.filter((l) => isRole("principal") || l.kind === "student").length;
       const lb = $('[data-count="leave"]'); if (lb) { lb.hidden = !n; lb.textContent = n; }
     }
+    if (state.me?.account?.can_manage_accounts) {
+      const regs = await api("/admin/registrations?status=pending");
+      const rb = $('[data-count="registrations"]'); if (rb) { rb.hidden = !regs.length; rb.textContent = regs.length; }
+    }
   } catch {}
 }
 
@@ -276,13 +280,50 @@ export async function render() {
 }
 
 async function boot() {
-  try { state.token = localStorage.getItem("alshams.token"); state.campus = localStorage.getItem("alshams.campus"); } catch {}
+  try { state.campus = localStorage.getItem("alshams.campus"); } catch {}
+  try { state.config = await api("/config"); } catch { state.config = { auth: "local" }; }
+  if (state.config.auth === "supabase") return bootSupabase();
+  try { state.token = localStorage.getItem("alshams.token"); } catch {}
   if (!state.token) return renderLogin();
+  return enterApp();
+}
+
+async function schoolInfo() {
+  try { return (await api("/status")).school; } catch { return { name: "School" }; }
+}
+
+// Supabase mode: session → account status → portal. The server decides approval and role.
+async function bootSupabase() {
+  const A = await import("./auth.js");
+  try { await A.initSupabase(state.config); }
+  catch (err) { root.innerHTML = `<div style="max-width:520px;margin:15vh auto">${errorBox(err)}</div>`; return; }
+  const school = await schoolInfo();
+  const params = new URLSearchParams(location.search);
+  const { data } = await state.sb.auth.getSession();          // also completes ?code= links (email confirm, reset, Google)
+  const recovering = params.get("recovery") === "1";
+  A.cleanUrl();
+  if (!data.session) return A.renderSupabaseLogin(root, state.config, school, "signin");
+  if (recovering) return A.renderNewPassword(root, school);
+  state.sb.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT" && state.me) location.reload(); });
+  let acc;
+  try { acc = await api("/account"); }
+  catch (err) {
+    if (err.status === 401) return A.renderSupabaseLogin(root, state.config, school, "signin");
+    if (err.status === 404) return A.renderAccountGate(root, school, null, "account_missing");
+    root.innerHTML = `<div style="max-width:520px;margin:15vh auto">${errorBox(err)}</div>`; return;
+  }
+  if (acc.status !== "active") return A.renderAccountGate(root, school, acc);
+  window.addEventListener("account-blocked", () => location.reload());
+  return enterApp(async (err) => (err.code?.startsWith("account_") ? A.renderAccountGate(root, school, acc, err.code) : null));
+}
+
+async function enterApp(onBlocked = null) {
   try {
     state.me = await api("/me");
     if (state.me.user.campus_id) state.campus = null;
     await loadStructure();
   } catch (err) {
+    if (onBlocked && err.status === 403 && (await onBlocked(err)) !== null) return;
     if (err.status === 401 || err.status === 403) { setToken(null); return renderLogin(); }
     root.innerHTML = `<div style="max-width:520px;margin:15vh auto">${errorBox(err)}</div>`;
     return;

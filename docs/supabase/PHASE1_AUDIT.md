@@ -159,8 +159,8 @@ Two Supabase projects: **`alshams-dev`** (Vercel *Preview* + local) and **`alsha
 |---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Vercel (Prod & Preview, different values) | no | `https://<ref>.supabase.co` — sent to the browser via `/api/config` (this app has no Next.js build; the name is kept for compatibility with Vercel's Supabase integration) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Vercel | no (public by design) | the **publishable** key (`sb_publishable_…`) or legacy anon key |
-| `SUPABASE_SECRET_KEY` | Vercel only | **YES** | `sb_secret_…` — server-only, for admin auth operations (create/disable users). Never in the browser, never in Git. |
-| `DATABASE_URL` | Vercel only | **YES** | Supavisor **transaction pooler** URL (port 6543) for the dedicated `app_backend` role |
+| `SUPABASE_SECRET_KEY` | *not needed yet* | **YES** | `sb_secret_…` — only if a later phase needs Auth admin operations. Never in the browser, never in Git. |
+| `SUPABASE_DB_URL` | Vercel only | **YES** | Supavisor **transaction pooler** URL (port 6543) for the dedicated `app_backend` role |
 | `ALSHAMS_SECRET` | Vercel | **YES** | needed until the old auth is retired (S1) |
 | `ALSHAMS_ENV` | Vercel | no | `production` / `preview` / `development` |
 

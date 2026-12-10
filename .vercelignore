@@ -4,3 +4,6 @@ data
 *.db
 __pycache__
 .pytest_cache
+docs
+supabase
+scripts
