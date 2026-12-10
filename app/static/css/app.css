@@ -447,3 +447,41 @@ a.li:hover b { color: var(--green-700); }
   .att-head > * { max-width: 100%; }
 }
 body { overflow-x: hidden; }
+
+/* ── student record cards ── */
+.record-top { position: relative; height: 118px; background: var(--grad-green); display: flex; align-items: flex-end; justify-content: space-between; padding: 0 16px 0; overflow: hidden; }
+.record-top .pattern { opacity: .16; }
+.record-top img, .record-ph { position: relative; width: 84px; height: 84px; border-radius: 22px; object-fit: cover; margin-bottom: -26px; border: 3px solid #fffdf7;
+  box-shadow: 0 10px 22px -10px rgba(6,42,32,.7); background: linear-gradient(150deg, var(--gold-100), var(--gold-300)); display: grid; place-items: center; font-weight: 800; font-size: 26px; color: var(--green-900); }
+.record-id { position: relative; text-align: right; color: #fff; padding-bottom: 12px; }
+.record-id small { display: block; font-size: 10px; letter-spacing: .14em; color: var(--gold-300); font-weight: 700; }
+.record-id b { font-size: 16px; letter-spacing: .02em; }
+.record > div:last-child { padding-top: 34px !important; }
+.kv-grid { display: grid; grid-template-columns: 74px 1fr; gap: 5px 10px; font-size: 12.5px; }
+.kv-grid span { color: var(--muted); }
+.kv-grid b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── ID cards ── */
+.idcards { display: grid; grid-template-columns: repeat(2, 86mm); gap: 8mm; justify-content: center; }
+.idcard { width: 86mm; height: 54mm; border-radius: 4mm; overflow: hidden; position: relative; background: #fffdf7; border: 1px solid #d9c690; display: grid; grid-template-rows: 15mm 1fr 6mm; break-inside: avoid; }
+.idcard-top { background: linear-gradient(150deg, #17694f, #093527); color: #fff; display: flex; align-items: center; gap: 2.5mm; padding: 0 3.5mm; }
+.idcard-top .lg { width: 9mm; height: 9mm; border-radius: 2.5mm; background: linear-gradient(150deg, #f0d792, #b48a32); display: grid; place-items: center; color: #062a20; overflow: hidden; flex: none; }
+.idcard-top .lg img { width: 100%; height: 100%; object-fit: cover; }
+.idcard-top b { font-size: 3.3mm; display: block; line-height: 1.15; }
+.idcard-top small { font-size: 2.2mm; color: #e8cf8d; letter-spacing: .1em; }
+.idcard-body { display: flex; gap: 3mm; padding: 2.5mm 3.5mm; }
+.idcard-body .ph { width: 20mm; height: 24mm; border-radius: 2.5mm; object-fit: cover; background: linear-gradient(150deg, #f8f0da, #e8cf8d); display: grid; place-items: center; font-weight: 800; font-size: 6mm; color: #0a3a2c; flex: none; border: .5mm solid #e8cf8d; }
+.idcard-body table { font-size: 2.55mm; border-collapse: collapse; }
+.idcard-body td { padding: .35mm 1mm .35mm 0; border: 0; vertical-align: top; }
+.idcard-body td:first-child { color: #6f7d76; white-space: nowrap; }
+.idcard-body .nm { font-size: 3.6mm; font-weight: 800; color: #062a20; margin-bottom: .8mm; }
+.idcard-foot { background: linear-gradient(90deg, #f0d792, #c7a04a); font-size: 2.3mm; display: flex; justify-content: space-between; align-items: center; padding: 0 3.5mm; color: #062a20; font-weight: 700; }
+.cert { max-width: 800px; padding: 40px 52px; border: 6px double #c7a04a; outline: 1px solid #c7a04a; outline-offset: -14px; position: relative; }
+.cert h1 { text-align: center; font-size: 26px; color: #0e4a38; letter-spacing: .02em; margin: 14px 0 4px; }
+.cert .lead { font-size: 15.5px; line-height: 2.1; text-align: justify; }
+.cert .lead b { border-bottom: 1px dotted #8f6a1f; padding: 0 4px; }
+.dotcell { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; font-size: 12px; font-weight: 800; background: var(--line-2); color: var(--muted); }
+.dotcell.paid { background: var(--ok-bg); color: var(--ok); }
+.dotcell.partial { background: var(--amber-bg); color: var(--amber); }
+.dotcell.overdue { background: var(--red-bg); color: var(--red); }
+.dotcell.unpaid { background: var(--blue-bg); color: var(--blue); }

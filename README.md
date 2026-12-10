@@ -16,18 +16,35 @@ One app, four experiences: **Principal**, **Accountant**, **Teacher**, **Student
 | **Finance** | Cash-basis income vs. spending, expenses by category, payroll with absence deductions, payslips. |
 | **Insights** | Early-intervention alerts (low/falling attendance, absence streaks, lateness, falling scores, failing subjects, missing homework, fee arrears) — **each with its evidence**. |
 | **Ask** | Ctrl/⌘ K: search anything, or ask in plain words — "students with fees above 20k", "who is absent today", "lowest attendance this month", "class toppers". Families can ask "when is the next exam?", "what homework is due?". Runs offline on the school's own data. |
+| **Office** | Student records with photos and IDs, printable ID cards and admission record, certificates (leaving/character/bonafide), custom expense & income heads, other income, daily cash-in-hand book with bank deposits, yearly fee record, defaulter letters, date sheets, award lists, parent WhatsApp/SMS centre, year-end promotion. |
 | **Everything else** | Notices with read receipts, school calendar & holidays, leave requests, multi-campus, academic years, settings (branding, bank, grading scale, pass mark, working days), users & access, full audit log, one-click backup. |
 
 ## Access levels
 
-| Role | Sees |
-|---|---|
-| Principal | Everything, all campuses (or the selected campus). |
-| Accountant | Fees, expenses, students (office view), admissions. No academics admin, no payroll. |
-| Teacher | Only their own classes: attendance, homework, marks for subjects they teach, their timetable, their students (no fee or medical data unless class teacher for medical). |
-| Student / family | Only their own child: timetable, homework, published results, attendance, fees & receipts, notices, leave. |
+| Feature | Principal | Accountant | Teacher | Student / family |
+|---|:-:|:-:|:-:|:-:|
+| Today dashboard, Ask (Ctrl K), notices, calendar | ✓ | ✓ | ✓ (own classes) | ✓ (own child) |
+| Student list & profiles | ✓ | ✓ (no medical notes) | own classes, no fees | own profile |
+| **Student records** — photos, IDs, full admission & personal data, Excel export, ID cards | ✓ | ✓ | — | — |
+| Admission (new student), admissions pipeline | ✓ | ✓ | — | — |
+| Custom tuition, concessions, withdraw / re-admit, family logins | ✓ | — | — | — |
+| **Certificates** — leaving, character, bonafide (numbered register) | ✓ | — | — | — |
+| Attendance marking & monthly register | ✓ | — | own classes | own calendar |
+| Staff attendance, staff records, payroll & payslips | ✓ | — | — | — |
+| Timetable editing & auto-generate | ✓ | — | view | view own |
+| Homework | ✓ | — | own subjects | view own |
+| Exams: marks entry | ✓ | — | own subjects | — |
+| Exams: publish results, subjects & totals, **date sheet** editing | ✓ | — | view | date sheet + published results |
+| **Award lists**, report cards (print) | ✓ | — | ✓ | own report cards |
+| Fees: vouchers, receive fee, receipts, defaulters, **yearly fee record**, **defaulter letters**, day book | ✓ | ✓ | — | own vouchers & receipts |
+| Void receipts, adjust/cancel vouchers, late fines | ✓ | — | — | — |
+| Finance: **cash in hand**, **bank deposits**, expenses, **other income**, **account heads** | ✓ | ✓ | — | — |
+| **Parent messages** (WhatsApp/SMS): absentees · fee reminders · whole class | ✓ | fee reminders · class | absentees · own class | — |
+| Leave requests | approve all | own | approve own class, request own | apply |
+| Insights (early-intervention alerts) | ✓ | — | own classes | — |
+| Settings, users & access, audit log, backup, **year-end promotion** | ✓ | — | — | — |
 
-Rules are enforced on the server for every endpoint (`app/deps.py`), not just hidden in the UI.
+Rules are enforced on the server for every endpoint (`app/deps.py` and each router), not just hidden in the UI.
 
 ## Run it locally (Windows)
 

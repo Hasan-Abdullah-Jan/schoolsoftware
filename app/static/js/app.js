@@ -12,33 +12,35 @@ import "./views/comms.js";
 import "./views/settings.js";
 import "./views/portal.js";
 import "./views/print.js";
+import "./views/records.js";
+import "./views/office.js";
 
 const root = document.getElementById("app");
 
 const NAV = {
   principal: [
     ["", [["#/", "home", "Today"], ["#/insights", "sparkle", "Insights"]]],
-    ["Daily", [["#/attendance", "checksq", "Attendance"], ["#/leave", "door", "Leave requests", "leave"], ["#/notices", "megaphone", "Notices", "notices"]]],
-    ["People", [["#/students", "users", "Students"], ["#/admissions", "userplus", "Admissions"], ["#/staff", "briefcase", "Staff"]]],
+    ["Daily", [["#/attendance", "checksq", "Attendance"], ["#/leave", "door", "Leave requests", "leave"], ["#/messages", "phone", "Parent messages"], ["#/notices", "megaphone", "Notices", "notices"]]],
+    ["People", [["#/students", "users", "Students"], ["#/records", "clipboard", "Student records"], ["#/admissions", "userplus", "Admissions"], ["#/certificates", "award", "Certificates"], ["#/staff", "briefcase", "Staff"]]],
     ["Academics", [["#/classes", "layers", "Classes & subjects"], ["#/timetable", "grid", "Timetable"], ["#/homework", "book", "Homework"], ["#/exams", "award", "Exams & results"]]],
     ["Money", [["#/fees", "wallet", "Fees"], ["#/finance", "trend", "Finance"]]],
     ["System", [["#/settings", "settings", "Settings"]]],
   ],
   accountant: [
     ["", [["#/", "home", "Today"]]],
-    ["Money", [["#/fees", "wallet", "Fees"], ["#/finance", "trend", "Expenses"]]],
-    ["People", [["#/students", "users", "Students"], ["#/admissions", "userplus", "Admissions"]]],
-    ["Daily", [["#/notices", "megaphone", "Notices", "notices"], ["#/leave", "door", "My leave"]]],
+    ["Money", [["#/fees", "wallet", "Fees"], ["#/finance", "trend", "Cash book & expenses"]]],
+    ["People", [["#/students", "users", "Students"], ["#/records", "clipboard", "Student records"], ["#/admissions", "userplus", "Admissions"]]],
+    ["Daily", [["#/messages", "phone", "Parent messages"], ["#/notices", "megaphone", "Notices", "notices"], ["#/leave", "door", "My leave"]]],
   ],
   teacher: [
     ["", [["#/", "home", "My day"]]],
     ["Classroom", [["#/attendance", "checksq", "Attendance"], ["#/homework", "book", "Homework"], ["#/exams", "award", "Marks & results"], ["#/timetable", "grid", "Timetable"]]],
     ["People", [["#/students", "users", "My students"]]],
-    ["Daily", [["#/notices", "megaphone", "Notices", "notices"], ["#/leave", "door", "Leave"]]],
+    ["Daily", [["#/messages", "phone", "Parent messages"], ["#/notices", "megaphone", "Notices", "notices"], ["#/leave", "door", "Leave"]]],
   ],
   student: [
     ["", [["#/", "home", "Home"]]],
-    ["Learning", [["#/timetable", "grid", "Timetable"], ["#/homework", "book", "Homework"], ["#/results", "award", "Results"], ["#/my-attendance", "checksq", "Attendance"]]],
+    ["Learning", [["#/timetable", "grid", "Timetable"], ["#/homework", "book", "Homework"], ["#/datesheet", "calendar", "Date sheet"], ["#/results", "award", "Results"], ["#/my-attendance", "checksq", "Attendance"]]],
     ["Family", [["#/my-fees", "wallet", "Fees"], ["#/notices", "megaphone", "Notices", "notices"], ["#/leave", "door", "Apply for leave"]]],
   ],
 };

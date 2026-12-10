@@ -18,7 +18,7 @@ route("/exams/:id", async ({ el, params, query }) => {
   const x = await api(`/exams/${params.id}`);
   const admin = isRole("principal");
   const tab = query.tab || (admin ? "overview" : "marks");
-  const tabs = [...(admin ? [["overview", "Overview"]] : []), ["marks", "Enter marks"], ["results", "Results"], ...(admin ? [["setup", "Subjects & totals"]] : [])];
+  const tabs = [...(admin ? [["overview", "Overview"]] : []), ["marks", "Enter marks"], ["results", "Results"], ["datesheet", "Date sheet"], ...(admin ? [["setup", "Subjects & totals"]] : [])];
   el.innerHTML = `<div class="page-head"><div><span class="eyebrow"><a href="#/exams">Exams</a> · ${e(x.year)}</span><h1>${e(x.name)}</h1><p>${x.published ? `Published ${fdate(x.published_at.slice(0, 10))} — students and families can see results.` : `Draft · ${x.progress.percent ?? 0}% of marks entered.`}</p></div>
     <div class="actions">${admin ? (x.published ? `<button class="btn" id="unpub">Unpublish to edit</button>` : `<button class="btn gold" id="pub">${icon("megaphone")} Publish results</button>`) : ""}${admin && !x.progress.entered ? `<button class="btn danger" id="del">${icon("trash")}</button>` : ""}</div></div>
     <div class="tabs">${tabs.map(([k, l]) => `<a href="#/exams/${x.id}?tab=${k}" class="${k === tab ? "on" : ""}">${l}</a>`).join("")}</div><div id="ex"></div>`;
@@ -33,6 +33,7 @@ route("/exams/:id", async ({ el, params, query }) => {
   if (tab === "marks") return marksTab(box, x, query);
   if (tab === "results") return resultsTab(box, x, query);
   if (tab === "setup") return setupTab(box, x);
+  if (tab === "datesheet") return datesheetTab(box, x, query);
 }, { roles: ["principal", "teacher"] });
 
 async function overviewTab(box, x) {
@@ -62,7 +63,7 @@ async function marksTab(box, x, query) {
   try { d = await api(`/exams/${x.id}/marksheet?section_id=${sec}&subject_id=${sub}`); }
   catch (err) { box.innerHTML = `<div class="card">${empty("Not part of this exam", e(err.message), "", "alert")}</div>`; return; }
   box.innerHTML = `<div class="card"><div class="row wrap" style="gap:10px"><select class="input" id="pair" style="width:auto;min-width:260px">${pairs.map((p) => `<option value="${p.section_id}:${p.subject_id}" ${`${p.section_id}:${p.subject_id}` === key ? "selected" : ""}>${done(p) ? "✓ " : ""}${e(p.label)}</option>`).join("")}</select>
-    <span class="badge grey">Out of ${d.max_marks}</span>${!d.can_edit ? badge(d.published ? "Locked — published" : "View only", "amber") : ""}<div class="grow"></div><small class="muted">Type a mark and press <kbd>Enter</kbd> to move down. Tick “Absent” if the student missed the paper.</small></div></div>
+    <span class="badge grey">Out of ${d.max_marks}</span><a class="btn sm" href="#/print/award/${x.id}?section=${sec}&subject=${sub}" target="_blank">${icon("printer")} Award list</a>${!d.can_edit ? badge(d.published ? "Locked — published" : "View only", "amber") : ""}<div class="grow"></div><small class="muted">Type a mark and press <kbd>Enter</kbd> to move down. Tick “Absent” if the student missed the paper.</small></div></div>
     <div class="card flush mt"><table class="t"><thead><tr><th>#</th><th>Student</th><th>Marks</th><th>Absent</th><th class="num">%</th></tr></thead><tbody>
       ${d.students.map((s, i) => `<tr><td>${s.roll_no || ""}</td><td><b>${e(s.name)}</b><br><small class="muted">${e(s.admission_no)}</small></td>
         <td><input class="input marks-input" data-i="${i}" type="number" min="0" max="${d.max_marks}" inputmode="numeric" value="${s.obtained ?? ""}" ${s.absent || !d.can_edit ? "disabled" : ""}></td>
@@ -130,5 +131,29 @@ function setupTab(box, x) {
     const m = modal({ title: `${c.name} · ${x.name}`, body: `<div class="list">${c.subjects.map((s) => `<div class="li"><label class="check grow"><input type="checkbox" data-s="${s.subject_id}" ${cur[s.subject_id] !== undefined ? "checked" : ""}> ${e(s.name)}</label><input class="input sm" type="number" min="5" data-m="${s.subject_id}" value="${cur[s.subject_id] ?? 100}" style="width:90px"></div>`).join("")}</div>`,
       foot: `<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button>` });
     $("#ok", m.el).onclick = (ev2) => busy(ev2.target, async () => { await api(`/exams/${x.id}/subjects`, { method: "PUT", body: { class_id: c.id, subjects: $$("[data-s]", m.el).filter((i) => i.checked).map((i) => ({ subject_id: Number(i.dataset.s), max_marks: Number($(`[data-m="${i.dataset.s}"]`, m.el).value) || 100 })) } }); m.close(); toast("Saved."); go(`#/exams/${x.id}?tab=setup`); });
+  });
+}
+
+
+async function datesheetTab(box, x, query) {
+  const { datesheetTable } = await import("./office.js");
+  const [d] = await api(`/datesheet?exam_id=${x.id}`);
+  const classes = d?.classes || [];
+  const admin = isRole("principal");
+  box.innerHTML = `<div class="row wrap" style="gap:10px;margin-bottom:16px"><span class="muted">${admin ? "Set one date per subject — apply it to one class or several at once." : "Paper dates for every class."}</span><div class="grow"></div><a class="btn" href="#/print/datesheet/${x.id}" target="_blank">${icon("printer")} Print all date sheets</a></div>
+    ${classes.length ? `<div class="grid g2">${classes.map((c) => `<div class="card flush"><div class="card-head"><h3>${e(c.class)}</h3><div class="row" style="gap:6px">${admin ? `<button class="btn sm" data-ds="${c.class_id}">${icon("calendar")} Set dates</button>` : ""}<a class="btn sm" href="#/print/datesheet/${x.id}?class=${c.class_id}" target="_blank">${icon("printer")}</a></div></div>${datesheetTable(c)}</div>`).join("")}</div>`
+      : `<div class="card">${empty("No subjects in this exam yet")}</div>`}`;
+  on(box, "click", "[data-ds]", (ev, b) => {
+    const c = classes.find((k) => k.class_id === Number(b.dataset.ds));
+    const others = classes.filter((k) => k.class_id !== c.class_id);
+    const m = modal({ title: `Date sheet · ${c.class}`, sub: x.name, body: `<div class="list">${c.papers.map((p) => `<div class="li"><b class="grow">${e(p.subject)}</b><input class="input sm" type="date" data-s="${p.subject_id}" value="${p.on || ""}" style="width:170px"></div>`).join("")}</div>
+      ${others.length ? `<div class="mt"><small class="muted">Also apply the same dates to</small><div class="row wrap mt-s" style="gap:10px">${others.map((k) => `<label class="check"><input type="checkbox" value="${k.class_id}"> ${e(k.class)}</label>`).join("")}</div></div>` : ""}`,
+      foot: `<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save dates</button>` });
+    $("#ok", m.el).onclick = (ev2) => busy(ev2.target, async () => {
+      const papers = $$("[data-s]", m.el).map((i) => ({ subject_id: Number(i.dataset.s), on: i.value || null }));
+      const class_ids = [c.class_id, ...$$(".check input:checked", m.el).map((i) => Number(i.value))];
+      const r = await api(`/exams/${x.id}/datesheet`, { method: "PUT", body: { class_ids, papers } });
+      m.close(); toast(`${r.updated} paper dates saved.`); go(`#/exams/${x.id}?tab=datesheet`);
+    });
   });
 }

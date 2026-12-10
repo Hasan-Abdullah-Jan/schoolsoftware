@@ -34,7 +34,7 @@ def latest_enrollment_subq():
 @router.get("/students")
 def list_students(ctx: Ctx = Depends(get_ctx), q: str = "", section_id: int | None = None,
                   class_id: int | None = None, status: str = "active", limit: int = 60, offset: int = 0,
-                  sort: str = "name"):
+                  sort: str = "name", detail: bool = False):
     if ctx.role == "student":
         raise HTTPException(403, "You don't have access to this.")
     db = ctx.db
@@ -77,7 +77,60 @@ def list_students(ctx: Ctx = Depends(get_ctx), q: str = "", section_id: int | No
                       "section_id": en.section_id, "section": en.section.label, "roll_no": en.roll_no,
                       "phone": st.guardian.phone if st.guardian else st.phone,
                       "due": int(due or 0) if show_fees else None})
+        if detail and show_fees:
+            items[-1].update(_record(st))
     return {"total": total, "items": items}
+
+
+def _record(st: m.Student) -> dict:
+    """Full personal & admission record (office roles only)."""
+    g = st.guardian
+    return {"mother_name": st.mother_name, "dob": st.dob.isoformat() if st.dob else None, "b_form": st.b_form,
+            "religion": st.religion, "nationality": st.nationality, "place_of_birth": st.place_of_birth,
+            "blood_group": st.blood_group, "address": st.address, "student_phone": st.phone,
+            "admission_date": st.admission_date.isoformat() if st.admission_date else None,
+            "admission_class": st.admission_class, "previous_school": st.previous_school,
+            "previous_class": st.previous_class, "emergency_name": st.emergency_name,
+            "emergency_phone": st.emergency_phone, "transport_route": st.transport_route,
+            "transport_fee": st.transport_fee, "concession": st.concession,
+            "guardian_name": g.name if g else "", "guardian_relation": g.relation if g else "",
+            "guardian_cnic": g.cnic if g else "", "guardian_occupation": g.occupation if g else "",
+            "guardian_alt_phone": g.alt_phone if g else "", "left_on": st.left_on.isoformat() if st.left_on else None,
+            "left_reason": st.left_reason}
+
+
+EXPORT_COLS = [("admission_no", "Admission no."), ("name", "Name"), ("father_name", "Father"), ("mother_name", "Mother"),
+               ("gender", "Gender"), ("dob", "Date of birth"), ("b_form", "B-Form"), ("section", "Class"),
+               ("roll_no", "Roll"), ("status", "Status"), ("phone", "Parent phone"), ("guardian_cnic", "Guardian CNIC"),
+               ("guardian_occupation", "Occupation"), ("address", "Address"), ("religion", "Religion"),
+               ("nationality", "Nationality"), ("blood_group", "Blood group"), ("admission_date", "Admitted on"),
+               ("admission_class", "Admitted in class"), ("previous_school", "Previous school"),
+               ("emergency_name", "Emergency contact"), ("emergency_phone", "Emergency phone"),
+               ("transport_route", "Transport route"), ("transport_fee", "Transport fee"),
+               ("concession", "Concession"), ("due", "Fees due")]
+
+
+@router.get("/students-export")
+def export_students(ctx: Ctx = Depends(office_ctx), section_id: int | None = None, status: str = "active", q: str = ""):
+    """Every student's full record as a CSV that opens directly in Excel."""
+    from fastapi.responses import Response
+    data = list_students(ctx=ctx, q=q, section_id=section_id, class_id=None, status=status, limit=500, offset=0,
+                         sort="class", detail=True)
+    items = data["items"]
+    off = 500
+    while off < data["total"]:
+        items += list_students(ctx=ctx, q=q, section_id=section_id, class_id=None, status=status, limit=500,
+                               offset=off, sort="class", detail=True)["items"]
+        off += 500
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow([label for _, label in EXPORT_COLS])
+    for r in items:
+        w.writerow([r.get(k) if r.get(k) is not None else "" for k, _ in EXPORT_COLS])
+    ctx.audit("export", "student", None, f"Exported {len(items)} student records")
+    ctx.db.commit()
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="students-{date.today()}.csv"'})
 
 
 @router.get("/guardians/lookup")
@@ -138,6 +191,18 @@ class AdmitIn(BaseModel):
     blood_group: str = ""
     medical_notes: str = ""
     previous_school: str = ""
+    mother_name: str = ""
+    religion: str = "Islam"
+    nationality: str = "Pakistani"
+    place_of_birth: str = ""
+    emergency_name: str = ""
+    emergency_phone: str = ""
+    previous_class: str = ""
+    leaving_certificate_no: str = ""
+    tuition_override: int | None = Field(None, ge=0)
+    transport_fee: int = Field(0, ge=0)
+    transport_route: str = ""
+    photo: str = ""
     admission_date: date | None = None
     section_id: int
     concession: int = Field(0, ge=0)
@@ -191,6 +256,9 @@ def admit_student(ctx: Ctx, body: AdmitIn) -> dict:
                                               "application_id", "admission_date"}),
                    admission_date=body.admission_date or date.today())
     st.name = st.name.strip()
+    st.admission_class = sec.school_class.name
+    if st.photo and len(st.photo) > 600_000:
+        raise HTTPException(413, "Photo is too large. Use an image under 400 KB.")
     db.add(st)
     db.flush()
     db.add(m.Enrollment(student_id=st.id, year_id=year.id, section_id=sec.id, roll_no=_next_roll(db, sec.id, year.id)))
@@ -212,6 +280,8 @@ def admit_student(ctx: Ctx, body: AdmitIn) -> dict:
 
 @router.post("/students")
 def create_student(body: AdmitIn, ctx: Ctx = Depends(office_ctx)):
+    if ctx.role != "principal":   # fee exceptions are the principal's decision
+        body.concession, body.tuition_override = 0, None
     return admit_student(ctx, body)
 
 
@@ -262,6 +332,12 @@ def student_profile(sid: int, ctx: Ctx = Depends(get_ctx)):
         "gender": st.gender, "dob": st.dob.isoformat() if st.dob else None, "b_form": st.b_form,
         "phone": st.phone, "address": st.address, "photo": st.photo, "blood_group": st.blood_group,
         "previous_school": st.previous_school, "status": st.status,
+        "mother_name": st.mother_name, "religion": st.religion, "nationality": st.nationality,
+        "place_of_birth": st.place_of_birth, "emergency_name": st.emergency_name, "emergency_phone": st.emergency_phone,
+        "admission_class": st.admission_class, "previous_class": st.previous_class,
+        "leaving_certificate_no": st.leaving_certificate_no,
+        "tuition_override": st.tuition_override if can_fees else None,
+        "transport_fee": st.transport_fee if can_fees else None, "transport_route": st.transport_route,
         "admission_date": st.admission_date.isoformat() if st.admission_date else None,
         "left_on": st.left_on.isoformat() if st.left_on else None, "left_reason": st.left_reason,
         "medical_notes": st.medical_notes if can_medical else None,
@@ -312,6 +388,18 @@ class StudentPatch(BaseModel):
     medical_notes: str | None = None
     previous_school: str | None = None
     photo: str | None = None
+    mother_name: str | None = None
+    religion: str | None = None
+    nationality: str | None = None
+    place_of_birth: str | None = None
+    emergency_name: str | None = None
+    emergency_phone: str | None = None
+    previous_class: str | None = None
+    leaving_certificate_no: str | None = None
+    admission_date: date | None = None
+    tuition_override: int | None = Field(None, ge=0)
+    transport_fee: int | None = Field(None, ge=0)
+    transport_route: str | None = None
     concession: int | None = Field(None, ge=0)
     concession_reason: str | None = None
     guardian: GuardianIn | None = None
@@ -323,8 +411,10 @@ def edit_student(sid: int, body: StudentPatch, ctx: Ctx = Depends(office_ctx)):
     ctx.ensure_student(sid)
     st = get_or_404(db, m.Student, sid, "Student")
     data = body.model_dump(exclude_unset=True, exclude={"guardian"})
-    if "concession" in data and ctx.role != "principal" and data["concession"] != st.concession:
-        raise HTTPException(403, "Only the principal can change a concession.")
+    if ctx.role != "principal":
+        for k in ("concession", "tuition_override"):
+            if k in data and data[k] != getattr(st, k):
+                raise HTTPException(403, "Only the principal can change a student's fee or concession.")
     if body.photo and len(body.photo) > 600_000:
         raise HTTPException(413, "Photo is too large. Use an image under 400 KB.")
     changed = [k for k, v in data.items() if getattr(st, k) != v]

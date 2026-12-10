@@ -11,7 +11,7 @@ from app import models as m
 from app.config import AUTO_DEMO, STATIC_DIR
 from app.db import SessionLocal, init_db
 from app.routers import (admin, admissions, attendance, auth, comms, exams, fees, finance, homework, insights,
-                         staff, structure, students, timetable)
+                         office, staff, structure, students, timetable)
 
 app = FastAPI(title="AlShams School OS", version="2.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
@@ -64,7 +64,7 @@ async def _validation(_: Request, exc: RequestValidationError):
 
 
 for r in (auth, structure, students, staff, admissions, attendance, timetable, homework, exams, fees, finance,
-          comms, insights, admin):
+          comms, insights, admin, office):
     app.include_router(r.router)
 
 
