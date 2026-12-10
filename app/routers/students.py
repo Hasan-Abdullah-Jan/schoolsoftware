@@ -99,6 +99,15 @@ def _record(st: m.Student) -> dict:
             "left_reason": st.left_reason}
 
 
+def _csv_safe(v):
+    """Stop spreadsheet formula injection: Excel runs text starting with = + - @ as a formula."""
+    if v is None:
+        return ""
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + v
+    return v
+
+
 EXPORT_COLS = [("admission_no", "Admission no."), ("name", "Name"), ("father_name", "Father"), ("mother_name", "Mother"),
                ("gender", "Gender"), ("dob", "Date of birth"), ("b_form", "B-Form"), ("section", "Class"),
                ("roll_no", "Roll"), ("status", "Status"), ("phone", "Parent phone"), ("guardian_cnic", "Guardian CNIC"),
@@ -126,7 +135,7 @@ def export_students(ctx: Ctx = Depends(office_ctx), section_id: int | None = Non
     w = csv.writer(buf)
     w.writerow([label for _, label in EXPORT_COLS])
     for r in items:
-        w.writerow([r.get(k) if r.get(k) is not None else "" for k, _ in EXPORT_COLS])
+        w.writerow([_csv_safe(r.get(k)) for k, _ in EXPORT_COLS])
     ctx.audit("export", "student", None, f"Exported {len(items)} student records")
     ctx.db.commit()
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv",

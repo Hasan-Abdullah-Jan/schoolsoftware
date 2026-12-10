@@ -211,7 +211,7 @@ Set the table in §9 for **Production** (prod project) and **Preview** (dev proj
 
 | Phase | Deliverable | I verify | You do |
 |---|---|---|---|
-| 2 | `supabase/migrations/*.sql` (schema, UUIDs, constraints, indexes, academic-year history, triggers); Postgres backend layer; S1 + S4 fixes | migrations apply cleanly on a local Postgres with Supabase-compatible roles; all existing feature tests pass on Postgres | M1, M2 on **dev** |
+| 2 ✅ | `supabase/migrations/*.sql` (schema, UUIDs, constraints, indexes, academic-year history, deny-all RLS baseline); dashboard bundle + verification script; S1 + S4 fixes. *(The FastAPI→Postgres data layer moved to Phase 6, where each screen is switched over and re-tested.)* | migrations + 17 rule/lock-down tests on local Postgres 16 | M1 ✅, M2 on **dev** (see `PHASE2_APPLY.md`) |
 | 3 | Supabase Auth in the UI (sign up, login, logout, reset, verify, Google button), registration requests, username login, JWT verification in FastAPI, pending-user lockout | auth flows against the **dev** project once you've done M1/M5 (I can only test locally until then) | M4 (Google), M5 |
 | 4 | bootstrap function + **User management panel** (approve/reject/suspend/reactivate/assign roles/link student or staff/assign classes) | bootstrap can't be re-run; self-promotion blocked | M3 |
 | 5 | RLS policies on every table + direct-access test suite | forged/real JWT tests via PostgREST-equivalent SQL | — |
