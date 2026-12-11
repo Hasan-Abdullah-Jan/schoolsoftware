@@ -157,6 +157,20 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export function on(root, event, selector, fn) {
   root.addEventListener(event, (ev) => { const t = ev.target.closest(selector); if (t && root.contains(t)) fn(ev, t); });
 }
+// Dropdown menus live on <body> with fixed position, so a card with rounded/clipped
+// corners can never cut them off. Opens below the button, or above if there's no room.
+export function placeMenu(btn, m) {
+  document.body.append(m);
+  m.style.position = "fixed"; m.style.top = "0"; m.style.left = "0"; m.style.right = "auto";
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, gap = 8;
+  const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+  const below = r.bottom + gap, above = r.top - gap - h;
+  const top = below + h <= window.innerHeight - 8 || above < 8 ? Math.min(below, Math.max(8, window.innerHeight - h - 8)) : above;
+  m.style.left = `${left}px`; m.style.top = `${top}px`;
+  const close = () => { m.remove(); window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); window.removeEventListener("hashchange", close); };
+  window.addEventListener("scroll", close, true); window.addEventListener("resize", close); window.addEventListener("hashchange", close);
+  return close;
+}
 export async function busy(btn, fn) {
   if (!btn || btn.classList.contains("busy")) return;
   btn.classList.add("busy"); btn.disabled = true;

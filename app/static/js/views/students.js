@@ -1,6 +1,6 @@
 import { $, $$, api, avatar, badge, bindRowLinks, busy, confirmBox, debounce, e, empty, fdate, fieldHtml, formModal, go,
   icon, isRole, kpi, loadStructure, modal, money, on, pctf, readForm, ring, route, sectionOptions, setQuery, state, table,
-  toast, today, areaChart, MONTHS, parseDate, iso, sbMode } from "../core.js";
+  toast, today, areaChart, MONTHS, parseDate, iso, sbMode, placeMenu } from "../core.js";
 
 const STATUS = [["active", "Active"], ["withdrawn", "Withdrawn"], ["graduated", "Graduated"], ["all", "Everyone"]];
 
@@ -298,7 +298,7 @@ function moreMenu(btn, s) {
   const m = document.createElement("div"); m.className = "menu";
   const active = s.status === "active";
   m.innerHTML = `<button data-a="cert">${icon("award")} Issue certificate</button><a href="#/print/idcards?ids=${s.id}" target="_blank">${icon("clipboard")} Print ID card</a>${active ? `<button data-a="move">${icon("layers")} Change section</button>${sbMode() ? "" : `<button data-a="login">${icon("key")} ${s.has_login ? "Reset" : "Create"} family login</button>`}<button data-a="withdraw">${icon("logout")} Withdraw / graduate</button>` : `<button data-a="readmit">${icon("userplus")} Re-admit</button>`}`;
-  btn.parentElement.style.position = "relative"; btn.parentElement.append(m);
+  placeMenu(btn, m);
   setTimeout(() => document.addEventListener("click", function h(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("click", h); } }), 0);
   on(m, "click", "[data-a]", async (ev, b) => {
     m.remove();

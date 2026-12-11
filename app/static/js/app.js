@@ -1,5 +1,5 @@
 import { $, $$, api, debounce, e, go, icon, isRole, loadStructure, logoMark, match, modal, on, parseHash, role,
-  setToken, signOut, skeleton, state, toast, errorBox, busy, avatar, today, table, money, pctf } from "./core.js";
+  setToken, signOut, skeleton, placeMenu, state, toast, errorBox, busy, avatar, today, table, money, pctf } from "./core.js";
 import { googleLogo } from "./auth.js";
 import "./views/home.js";
 import "./views/students.js";
@@ -170,7 +170,7 @@ function userMenu(btn) {
     <a href="#/account">${icon("key")} My account & password</a>
     ${isRole("principal") ? `<a href="#/settings">${icon("settings")} School settings</a>` : ""}
     <button id="signout">${icon("logout")} Sign out</button>`;
-  btn.parentElement.append(m);
+  placeMenu(btn, m);
   $("#signout", m).onclick = () => signOut();
   setTimeout(() => document.addEventListener("click", function h(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("click", h); } }), 0);
   on(m, "click", "a", () => m.remove());
