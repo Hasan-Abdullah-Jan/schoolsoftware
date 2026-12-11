@@ -1,7 +1,11 @@
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-from app.config import DB_PATH
+from app.config import DB_PATH, ON_CLOUDFLARE
+
+# Set whenever a transaction commits. The Cloudflare Durable Object checks it after each
+# request and only then copies the database to durable storage.
+CHANGES = {"dirty": False}
 
 
 class Base(DeclarativeBase):
@@ -17,10 +21,15 @@ def make_engine(path=DB_PATH):
     @event.listens_for(engine, "connect")
     def _pragmas(conn, _):
         cur = conn.cursor()
-        cur.execute("PRAGMA journal_mode=WAL")      # readers never block the writer
+        # WAL needs shared memory, which WebAssembly lacks; one writer at a time is fine there.
+        cur.execute("PRAGMA journal_mode=DELETE" if ON_CLOUDFLARE else "PRAGMA journal_mode=WAL")
         cur.execute("PRAGMA foreign_keys=ON")
         cur.execute("PRAGMA synchronous=NORMAL")
         cur.close()
+
+    @event.listens_for(engine, "commit")
+    def _committed(_conn):
+        CHANGES["dirty"] = True
 
     return engine
 
@@ -57,3 +66,6 @@ def init_db(bind=None):
                     default = int(default)
                 dflt = f" DEFAULT {default!r}" if isinstance(default, (int, float, str)) else ""
                 conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl}{dflt}'))
+                if col.unique:   # SQLite can't add a UNIQUE column, so enforce it with an index
+                    conn.execute(text(f'CREATE UNIQUE INDEX IF NOT EXISTS "ux_{table.name}_{col.name}" '
+                                      f'ON "{table.name}" ("{col.name}")'))

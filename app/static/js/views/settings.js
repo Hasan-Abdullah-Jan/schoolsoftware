@@ -69,13 +69,46 @@ async function structureTab(box) {
 
 async function usersTab(box) {
   if (state.me.auth === "supabase") return (await import("./accounts.js")).accountsAdmin(box);
-  const rows = await api("/users");
-  box.innerHTML = `<div class="notice-bar" style="margin-bottom:16px">${icon("shield")}<div>Staff logins are created from <a href="#/staff">Staff</a>; student & family logins from each student's profile or in bulk below in <a href="#/settings?tab=data">Backup & logins</a>.</div></div>
-    <div class="card flush">${table([{ label: "Name", render: (u) => `<b>${e(u.name)}</b><br><small class="muted">${e(u.username)}</small>` }, { label: "Role", render: (u) => badge(u.role, "grey") }, { key: "campus", label: "Campus" },
+  const [rows, reqs] = await Promise.all([api("/users"), api("/access-requests").catch(() => [])]);
+  const pending = reqs.filter((r) => r.status === "pending"), decided = reqs.filter((r) => r.status !== "pending").slice(0, 20);
+  const reqTable = (list, actions) => table([
+    { label: "Google account", render: (r) => `<b>${e(r.name || r.email)}</b><br><small class="muted">${e(r.email)}</small>` },
+    { label: "Asked", render: (r) => ago(r.last_seen || r.requested_at) },
+    { label: "Status", render: (r) => r.status === "approved" && r.user ? `${badge("linked", "green")} <small class="muted">${e(r.user.name)} · ${e(r.user.role)}</small>` : badge(r.status, r.status === "pending" ? "gold" : "grey") },
+    { label: "", render: actions }], list);
+  box.innerHTML = `${pending.length ? `<div class="card flush" style="margin-bottom:16px"><div class="card-h" style="padding:14px 16px"><b>${icon("userplus")} Access requests (${pending.length})</b><small class="muted">People who signed in with Google. Link each one to the right school account — the role comes from that account.</small></div>
+      ${reqTable(pending, (r) => `<div class="row" style="gap:6px;justify-content:flex-end"><button class="btn sm primary" data-approve="${r.id}">Link to account</button><button class="btn sm" data-reject="${r.id}">Reject</button></div>`)}</div>` : ""}
+    <div class="notice-bar" style="margin-bottom:16px">${icon("shield")}<div>Staff logins are created from <a href="#/staff">Staff</a>; student & family logins from each student's profile or in bulk below in <a href="#/settings?tab=data">Backup & logins</a>. Staff whose login is their Google email can use <b>Continue with Google</b> straight away; anyone else who tries appears at the top of this page for you to link.</div></div>
+    <div class="card flush">${table([{ label: "Name", render: (u) => `<b>${e(u.name)}</b><br><small class="muted">${e(u.username)}</small>${u.google ? `<br><small class="muted">Google: ${e(u.google)}</small>` : ""}` }, { label: "Role", render: (u) => badge(u.role, "grey") }, { key: "campus", label: "Campus" },
       { label: "Last sign-in", render: (u) => u.last_login ? ago(u.last_login) : `<small class="muted">never</small>` }, { label: "Status", render: (u) => badge(u.active ? "active" : "off", u.active ? "green" : "grey") },
-      { label: "", render: (u) => u.id === state.me.user.id ? `<small class="muted">you</small>` : `<div class="row" style="gap:6px;justify-content:flex-end"><button class="btn sm" data-reset="${u.id}">${icon("key")} Reset</button><button class="btn sm" data-toggle="${u.id}" data-on="${u.active}">${u.active ? "Switch off" : "Switch on"}</button></div>` }], rows)}</div>`;
+      { label: "", render: (u) => `<div class="row" style="gap:6px;justify-content:flex-end">${u.google ? `<button class="btn sm" data-unlink="${u.id}">Unlink Google</button>` : ""}${u.id === state.me.user.id ? `<small class="muted">you</small>` : `<button class="btn sm" data-reset="${u.id}">${icon("key")} Reset</button><button class="btn sm" data-toggle="${u.id}" data-on="${u.active}">${u.active ? "Switch off" : "Switch on"}</button>`}</div>` }], rows)}</div>
+    ${decided.length ? `<details class="card flush mt"><summary style="padding:14px 16px;cursor:pointer"><b>Earlier Google requests</b></summary>${reqTable(decided, (r) => r.status === "rejected" ? `<button class="btn sm" data-reopen="${r.id}">Reopen</button>` : "")}</details>` : ""}`;
+  if (box.dataset.usersBound) return;
+  box.dataset.usersBound = "1";
+  const again = () => { if (box.isConnected) usersTab(box); };
   on(box, "click", "[data-reset]", async (ev, b) => { if (!(await confirmBox("They'll be signed out everywhere and get a temporary password.", { title: "Reset password?", ok: "Reset" }))) return; const r = await api(`/users/${b.dataset.reset}/reset-password`, { method: "POST" }); modal({ title: "New temporary password", body: `<div class="card" style="background:var(--gold-50)"><div class="row between"><span>Username</span><b class="mono">${e(r.username)}</b></div><div class="row between mt-s"><span>Password</span><b class="mono">${e(r.password)}</b></div></div>`, foot: `<button class="btn primary" data-close>Done</button>` }); });
-  on(box, "click", "[data-toggle]", (ev, b) => busy(b, async () => { await api(`/users/${b.dataset.toggle}`, { method: "PATCH", body: { active: b.dataset.on !== "true" } }); toast("Updated."); usersTab(box); }));
+  on(box, "click", "[data-toggle]", (ev, b) => busy(b, async () => { await api(`/users/${b.dataset.toggle}`, { method: "PATCH", body: { active: b.dataset.on !== "true" } }); toast("Updated."); again(); }));
+  on(box, "click", "[data-unlink]", async (ev, b) => { if (!(await confirmBox("They will no longer be able to sign in with that Google account, and Google sessions end now.", { title: "Unlink Google?", ok: "Unlink" }))) return; await api(`/users/${b.dataset.unlink}/unlink-google`, { method: "POST" }); toast("Google unlinked."); again(); });
+  on(box, "click", "[data-reject]", async (ev, b) => { if (!(await confirmBox("They won't get access. You can reopen the request later.", { title: "Reject this request?", ok: "Reject" }))) return; await api(`/access-requests/${b.dataset.reject}/reject`, { method: "POST" }); toast("Rejected."); again(); });
+  on(box, "click", "[data-reopen]", (ev, b) => busy(b, async () => { await api(`/access-requests/${b.dataset.reopen}/reopen`, { method: "POST" }); toast("Back in the queue."); again(); }));
+  on(box, "click", "[data-approve]", async (ev, b) => {
+    const req = (await api("/access-requests")).find((r) => String(r.id) === b.dataset.approve);
+    if (!req) return again();
+    const accounts = [...(await api("/users")), ...(await api("/users?role=student"))].filter((u) => u.active && !u.google);
+    const opts = accounts.map((u) => `<option value="${u.id}">${e(u.name)} — ${e(u.role)} (${e(u.username)})</option>`).join("");
+    const m = modal({ title: "Link Google account", sub: e(req.email),
+      body: accounts.length ? `<label class="field"><span>School account this person uses</span><select class="input" id="link-user"><option value="">Choose…</option>${opts}</select><small class="hint">They get exactly that account's role and access. Create staff in Staff, or a student's login from their profile, if it's missing.</small></label>`
+        : `<div class="notice-bar">No unlinked active accounts. Create the staff member or the student's login first.</div>`,
+      foot: `<button class="btn" data-close>Cancel</button>${accounts.length ? `<button class="btn primary" id="link-go">Link</button>` : ""}` });
+    const go2 = m.el.querySelector("#link-go");
+    if (go2) go2.onclick = () => busy(go2, async () => {
+      const uid = Number(m.el.querySelector("#link-user").value);
+      if (!uid) return toast("Choose an account.", "error");
+      await api(`/access-requests/${req.id}/approve`, { method: "POST", body: { user_id: uid } });
+      m.close();
+      toast("Linked. They can now continue with Google."); again();
+    });
+  });
 }
 
 async function auditTab(box, query) {

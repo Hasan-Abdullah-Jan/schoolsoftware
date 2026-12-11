@@ -1,5 +1,6 @@
 import { $, $$, api, debounce, e, go, icon, isRole, loadStructure, logoMark, match, modal, on, parseHash, role,
   setToken, signOut, skeleton, state, toast, errorBox, busy, avatar, today, table, money, pctf } from "./core.js";
+import { googleLogo } from "./auth.js";
 import "./views/home.js";
 import "./views/students.js";
 import "./views/attendance.js";
@@ -47,10 +48,12 @@ const NAV = {
 const ROLE_LABEL = { principal: "Principal", accountant: "Accountant", teacher: "Teacher", student: "Student · Family" };
 
 // ───────── auth screens ─────────
-async function renderLogin() {
+async function renderLogin(notice = "") {
   let status = { demo: false, demo_logins: [], school: { name: "AlShams" } };
   try { status = await api("/status"); } catch {}
   if (status.setup_needed) return renderSetup(status);
+  const gBtn = status.google ? `<a class="btn lg block" href="/api/auth/google/start" style="background:#fff">${googleLogo()} Continue with Google</a>
+    <div class="row" style="gap:10px;margin:14px 0 0;color:var(--muted);font-size:12px"><span class="grow" style="height:1px;background:var(--line)"></span>or<span class="grow" style="height:1px;background:var(--line)"></span></div>` : "";
   const expired = sessionStorage.getItem("alshams.expired"); sessionStorage.removeItem("alshams.expired");
   root.innerHTML = `<div class="auth">
     <div class="auth-art"><div class="pattern"></div><div class="orb o1"></div><div class="orb o2"></div>
@@ -62,6 +65,8 @@ async function renderLogin() {
     <div class="auth-form"><div class="auth-card">
       <span class="eyebrow">Welcome back</span><h2>Sign in</h2><p class="muted mt-s">Staff use their email. Students and parents use the admission number.</p>
       ${expired ? `<div class="notice-bar mt">${icon("clock")} Your session ended — please sign in again.</div>` : ""}
+      ${notice}
+      ${gBtn ? `<div class="mt">${gBtn}</div>` : ""}
       <form id="login" class="stack mt" novalidate>
         <label class="field"><span>Email or admission no.</span><input class="input" name="username" autocomplete="username" required></label>
         <label class="field"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required></label>
@@ -85,7 +90,7 @@ async function renderLogin() {
   form.username.focus();
 }
 
-function renderSetup() {
+function renderSetup(status = {}) {
   const y = new Date().getMonth() >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1;
   root.innerHTML = `<div class="auth"><div class="auth-art"><div class="pattern"></div><div class="orb o1"></div>
     <div class="brand" style="padding:0"><div class="brand-mark">${logoMark()}</div><div><b>AlShams School OS</b><span>FIRST-TIME SETUP</span></div></div>
@@ -98,6 +103,7 @@ function renderSetup() {
         <label class="field"><span>Your email (login)</span><input class="input" name="email" type="email" required></label>
         <label class="field"><span>Password</span><input class="input" name="password" type="password" minlength="8" required><small class="hint">At least 8 characters.</small></label>
         <label class="field"><span>Academic year starts</span><input class="input" name="year_start" type="date" value="${y}-04-01" required></label>
+        ${status.setup_code ? `<label class="field"><span>Setup code</span><input class="input" name="setup_code" type="password" autocomplete="off" required><small class="hint">The SETUP_CODE secret you added in Cloudflare. It stops anyone else from claiming your school.</small></label>` : ""}
         <button class="btn primary lg block" id="setup-btn">Create school</button>
       </form>
       <div class="notice-bar mt">${icon("sparkle")}<div class="grow">Just looking around? <b>Load a demo school</b> with students, fees and results.</div><button class="btn sm gold" id="demo-btn">Load demo</button></div>
@@ -110,7 +116,11 @@ function renderSetup() {
     if (body.password.length < 8) return toast("Password must be at least 8 characters.", "error");
     busy($("#setup-btn"), async () => { const r = await api("/setup", { method: "POST", body }); setToken(r.token); await boot(); toast("Your school is ready. Start by adding classes."); go("#/classes"); });
   });
-  $("#demo-btn").onclick = (ev) => busy(ev.currentTarget, async () => { await api("/setup/demo", { method: "POST" }); await renderLogin(); toast("Demo school loaded. Pick a role to explore."); });
+  $("#demo-btn").onclick = (ev) => busy(ev.currentTarget, async () => {
+    if (status.setup_code && !f.setup_code.value.trim()) { f.setup_code.focus(); return toast("Enter the setup code first.", "error"); }
+    await api("/setup/demo", { method: "POST", body: { setup_code: f.setup_code ? f.setup_code.value : "" } });
+    await renderLogin(); toast("Demo school loaded. Pick a role to explore.");
+  });
 }
 
 // ───────── shell ─────────
@@ -283,6 +293,18 @@ async function boot() {
   try { state.campus = localStorage.getItem("alshams.campus"); } catch {}
   try { state.config = await api("/config"); } catch { state.config = { auth: "local" }; }
   if (state.config.auth === "supabase") return bootSupabase();
+  const qs = new URLSearchParams(location.search);
+  if (qs.has("google")) {
+    const was = qs.get("google");
+    history.replaceState(null, "", location.pathname + location.hash);
+    if (was === "off") return renderLogin(`<div class="notice-bar mt">${icon("alert")} Google sign-in is not set up for this school yet.</div>`);
+    let r;
+    try { r = await api("/auth/google/finish", { method: "POST" }); } catch (err) { r = { status: "error", message: err.message }; }
+    if (r.status === "ok") { setToken(r.token); return enterApp(); }
+    if (r.status === "pending") return renderLogin(`<div class="notice-bar mt">${icon("clock")}<div><b>Request sent.</b> ${e(r.email)} is waiting for the principal to link it to your school account. Try again after they approve it.</div></div>`);
+    if (r.status === "rejected") return renderLogin(`<div class="notice-bar mt">${icon("alert")}<div>${e(r.email)} was not approved for this school. Please contact the school office.</div></div>`);
+    return renderLogin(`<div class="notice-bar mt">${icon("alert")} ${e(r.message || "Google sign-in failed.")}</div>`);
+  }
   try { state.token = localStorage.getItem("alshams.token"); } catch {}
   if (!state.token) return renderLogin();
   return enterApp();

@@ -2,9 +2,10 @@
 import sqlite3
 import tempfile
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
@@ -75,7 +76,7 @@ def users(ctx: Ctx = Depends(admin_ctx), role: str = ""):
     else:
         stmt = stmt.where(m.User.role != "student")
     return [{"id": u.id, "name": u.name, "username": u.username, "role": u.role, "active": u.is_active,
-             "campus": u.campus.name if u.campus else "All campuses",
+             "campus": u.campus.name if u.campus else "All campuses", "google": u.google_email,
              "last_login": u.last_login_at.isoformat(timespec="minutes") if u.last_login_at else None}
             for u in ctx.db.scalars(stmt.limit(500))]
 
@@ -139,12 +140,16 @@ def backup(ctx: Ctx = Depends(admin_ctx)):
     """A consistent copy of the live database, safe to take while the school is working."""
     tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
     tmp.close()
-    src, dst = sqlite3.connect(DB_PATH), sqlite3.connect(tmp.name)
-    with dst:
-        src.backup(dst)
-    src.close()
-    dst.close()
+    try:
+        src, dst = sqlite3.connect(DB_PATH), sqlite3.connect(tmp.name)
+        with dst:
+            src.backup(dst)
+        src.close()
+        dst.close()
+        data = Path(tmp.name).read_bytes()
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
     ctx.audit("backup", "database", None, "Downloaded a backup")
     ctx.db.commit()
-    return FileResponse(tmp.name, filename=f"alshams-backup-{datetime.now():%Y%m%d-%H%M}.db",
-                        media_type="application/octet-stream")
+    return Response(data, media_type="application/octet-stream", headers={
+        "Content-Disposition": f'attachment; filename="alshams-backup-{datetime.now():%Y%m%d-%H%M}.db"'})

@@ -1,3 +1,4 @@
+import hmac
 from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -6,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DB
 
 from app import models as m
-from app.config import SESSION_DAYS
+from app.config import ON_CLOUDFLARE, SESSION_DAYS, env
 from app.db import get_db
 from app.deps import Ctx, current_user, get_ctx, local_accounts_only
 from app.security import hash_password, make_token, throttle, verify_password
@@ -38,10 +39,32 @@ def status(db: DB = Depends(get_db)):
     if supa.ENABLED:   # accounts live in Supabase; no local setup wizard or demo logins
         return {"setup_needed": False, "demo": bool(s and s.demo), "demo_logins": [], "auth": "supabase",
                 "school": {"name": s.name if s else "School", "tagline": s.tagline if s else "", "logo": s.logo if s else ""}}
+    from app.routers.google import enabled as google_enabled
     return {"setup_needed": not has_users, "demo": bool(s and s.demo), "auth": "local",
+            "google": google_enabled(), "setup_code": _setup_code_required(),
             "demo_logins": demo_logins() if s and s.demo else [],
             "school": {"name": s.name if s else "School", "tagline": s.tagline if s else "",
                        "logo": s.logo if s else ""}}
+
+
+def _setup_code_required() -> bool:
+    return ON_CLOUDFLARE or bool(env("SETUP_CODE"))
+
+
+def _check_setup_code(given: str):
+    """On a public deployment the first visitor must not be able to claim the school.
+    The owner sets SETUP_CODE as a secret and types it once in the setup wizard."""
+    if not _setup_code_required():
+        return
+    want = env("SETUP_CODE")
+    if not want:
+        raise HTTPException(403, "Add a SETUP_CODE secret to this deployment first (Cloudflare → your Worker → "
+                                 "Settings → Variables and secrets), then try again.")
+    if throttle.blocked("setup-code"):
+        raise HTTPException(429, "Too many wrong codes. Please wait 10 minutes.")
+    if not hmac.compare_digest((given or "").strip().encode(), want.encode()):
+        throttle.fail("setup-code")
+        raise HTTPException(403, "That setup code is not right.")
 
 
 class SetupIn(BaseModel):
@@ -51,6 +74,7 @@ class SetupIn(BaseModel):
     email: str = Field(min_length=3, max_length=120)
     password: str = Field(min_length=8, max_length=128)
     year_start: date
+    setup_code: str = Field("", max_length=200)
 
 
 @router.post("/setup")
@@ -58,6 +82,7 @@ def first_run_setup(body: SetupIn, request: Request, response: Response, db: DB 
     _local_only()
     if db.scalar(select(func.count()).select_from(m.User)):
         raise HTTPException(409, "This school is already set up.")
+    _check_setup_code(body.setup_code)
     s = school(db)
     s.name = body.school_name.strip()
     campus = m.Campus(name=body.campus_name.strip(), code="MAIN")
@@ -79,12 +104,17 @@ def first_run_setup(body: SetupIn, request: Request, response: Response, db: DB 
     return {"token": token}
 
 
+class DemoIn(BaseModel):
+    setup_code: str = Field("", max_length=200)
+
+
 @router.post("/setup/demo")
-def setup_demo(db: DB = Depends(get_db)):
-    _local_only()
+def setup_demo(body: DemoIn | None = None, db: DB = Depends(get_db)):
     """First run only: explore the product with a fully populated sample school."""
+    _local_only()
     if db.scalar(select(func.count()).select_from(m.User)):
         raise HTTPException(409, "This school is already set up.")
+    _check_setup_code(body.setup_code if body else "")
     db.close()
     from app.seed import seed_demo
     seed_demo()
