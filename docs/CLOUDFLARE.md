@@ -20,7 +20,7 @@
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from Google Cloud Console (OAuth client, type Web application). Leave out to hide the Google button. |
 | `PUBLIC_URL` (optional) | e.g. `https://school.example.pk` if you add a custom domain. |
 
-Google redirect URI to register: `https://<your-worker>.<your-subdomain>.workers.dev/api/auth/google/callback`
+Google redirect URI to register: `https://alshamsschoolsoftware.<your-subdomain>.workers.dev/api/auth/google/callback`
 
 ## Who gets in with Google
 - Google never grants access by itself. A Google account must be linked to a school account

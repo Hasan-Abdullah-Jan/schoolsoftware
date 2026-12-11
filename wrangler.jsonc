@@ -3,7 +3,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Must match the Worker name shown in your Cloudflare dashboard.
-  "name": "schoolsoftware",
+  "name": "alshamsschoolsoftware",
   "main": "cloudflare/worker/entry.py",
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["python_workers"],
