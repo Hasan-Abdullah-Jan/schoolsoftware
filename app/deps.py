@@ -134,10 +134,63 @@ def _token_from(request: Request, authorization: str | None):
     return request.cookies.get("alshams_token")
 
 
+# Supabase role → the portal it opens (highest wins).
+PORTAL = [("super_admin", "principal"), ("principal", "principal"), ("accountant", "accountant"),
+          ("teacher", "teacher"), ("student", "student")]
+BLOCKED = {"pending": "Your account is waiting for approval by the school.",
+           "rejected": "Your registration was not approved.",
+           "suspended": "Your account is suspended. Please contact the school office."}
+
+
+def supabase_user(request: Request, token: str, db: DB) -> m.User:
+    """Verified Supabase session → the matching school user. Approval, role and record link come
+    ONLY from the database (profiles / user_roles), never from the request."""
+    from app import supa
+    claims = supa.verify_token(token)
+    acc = supa.account(claims["sub"])
+    if not acc:
+        raise HTTPException(403, {"code": "account_missing", "message": "No school profile exists for this login."})
+    request.state.account = acc
+    if acc["status"] != "active":
+        raise HTTPException(403, {"code": "account_" + acc["status"], "message": BLOCKED.get(acc["status"], "Not allowed.")})
+    roles = set(acc.get("roles") or [])
+    portal = next((p for r, p in PORTAL if r in roles), None)
+    if not portal:
+        raise HTTPException(403, {"code": "account_no_role", "message": "Your account has no role yet. Contact the school office."})
+    ref = (acc.get("person_ref") or "").strip()
+    student = staff = None
+    if portal == "student":
+        student = db.scalar(select(m.Student).where(m.Student.admission_no == ref)) if ref else None
+        if not student:
+            raise HTTPException(403, {"code": "account_unlinked", "message":
+                                      "Your account isn't linked to a student record yet. The school office will fix this."})
+    elif ref:
+        staff = db.scalar(select(m.Staff).where(m.Staff.employee_no == ref))
+    u = db.scalar(select(m.User).where(m.User.auth_id == acc["id"]))
+    if not u:
+        u = m.User(auth_id=acc["id"], username=f"sb:{acc['id']}", password_hash="!supabase", name="")
+        db.add(u)
+    name = acc.get("full_name") or acc.get("username") or "User"
+    changed = (u.role, u.name, u.student_id, u.staff_id, u.is_active) != (portal, name, student.id if student else None,
+                                                                          staff.id if staff else None, True)
+    if changed:
+        u.role, u.name, u.is_active = portal, name, True
+        u.student_id = student.id if student else None
+        u.staff_id = staff.id if staff else None
+        u.must_change_password = False
+        db.commit()
+    return u
+
+
 def current_user(request: Request, authorization: str | None = Header(None), db: DB = Depends(get_db)) -> m.User:
     token = _token_from(request, authorization)
     if not token:
         raise HTTPException(401, "Please sign in.")
+    from app import supa
+    if supa.ENABLED:   # Supabase mode: only Supabase sessions are accepted
+        if not supa.looks_like_jwt(token):
+            raise HTTPException(401, "Your session has ended. Please sign in again.")
+        return supabase_user(request, token, db)
     data = read_token(token)
     user = db.get(m.User, data[0]) if data else None
     if not user or not user.is_active or (user.token_version or 0) != data[1]:
@@ -148,6 +201,13 @@ def current_user(request: Request, authorization: str | None = Header(None), db:
 def get_ctx(user: m.User = Depends(current_user), db: DB = Depends(get_db),
             x_campus: str | None = Header(None)) -> Ctx:
     return Ctx(db, user, x_campus)
+
+
+def local_accounts_only():
+    """Local passwords are disabled in Supabase mode — accounts go through registration + approval."""
+    from app import supa
+    if supa.ENABLED:
+        raise HTTPException(410, "Accounts are managed in Settings → Users & access (Supabase).")
 
 
 def staff_ctx(ctx: Ctx = Depends(get_ctx)) -> Ctx:

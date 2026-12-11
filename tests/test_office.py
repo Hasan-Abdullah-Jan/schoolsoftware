@@ -167,3 +167,18 @@ def test_year_end_promotion():   # keep last: it changes the current year
     prof = ok(client.get(f"/api/students/{rep}", headers=p))
     assert prof["section"]["label"] == first["section"] and len(prof["history"]) == 2
     assert client.get(f"/api/promotion/preview?to_year_id={ny}", headers=p).status_code == 422   # can't promote into current year
+
+
+def test_csv_export_neutralises_formulas():
+    from app.routers.students import _csv_safe
+    assert _csv_safe('=HYPERLINK("http://evil")') == '\'=HYPERLINK("http://evil")'
+    assert _csv_safe("+92 300 1234567") == "'+92 300 1234567"
+    assert _csv_safe("Ali Hassan") == "Ali Hassan" and _csv_safe(5000) == 5000 and _csv_safe(None) == ""
+
+
+def test_vercel_never_uses_a_guessable_secret(monkeypatch):
+    import app.config as cfg
+    monkeypatch.setattr(cfg, "ON_VERCEL", True)
+    monkeypatch.delenv("ALSHAMS_SECRET", raising=False)
+    a, b = cfg._load_secret(), cfg._load_secret()
+    assert a != b and "alshams-preview" not in a and len(a) == 64

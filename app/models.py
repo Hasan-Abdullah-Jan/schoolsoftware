@@ -90,6 +90,7 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     must_change_password = Column(Boolean, default=False)
     token_version = Column(Integer, default=0)   # bump to sign out everywhere
+    auth_id = Column(String(36), unique=True, nullable=True)   # Supabase Auth user id (Supabase mode)
     last_login_at = Column(DateTime)
     created_at = Column(DateTime, default=now)
 

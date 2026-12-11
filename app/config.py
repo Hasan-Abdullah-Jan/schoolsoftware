@@ -26,8 +26,13 @@ for d in (DATA_DIR, UPLOAD_DIR, BACKUP_DIR):
 def _load_secret() -> str:
     if os.environ.get("ALSHAMS_SECRET"):
         return os.environ["ALSHAMS_SECRET"]
-    if ON_VERCEL:   # every serverless instance must agree; set ALSHAMS_SECRET for real use
-        return "alshams-preview-" + os.environ.get("VERCEL_PROJECT_ID", "demo")
+    if ON_VERCEL:
+        # Never fall back to a guessable value: anyone could forge a session with it.
+        # A random per-instance secret is safe; logins just don't carry across instances
+        # until ALSHAMS_SECRET is set in the Vercel project settings.
+        import sys
+        print("WARNING: ALSHAMS_SECRET is not set; using a random per-instance secret.", file=sys.stderr)
+        return secrets.token_hex(32)
     f = DATA_DIR / "secret.key"
     if not f.exists():
         f.write_text(secrets.token_hex(32))

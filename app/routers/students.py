@@ -12,7 +12,7 @@ from sqlalchemy import and_, case, func, or_, select
 
 from app import models as m
 from app.config import MAX_UPLOAD_MB, UPLOAD_DIR
-from app.deps import Ctx, get_ctx, office_ctx, staff_ctx
+from app.deps import Ctx, get_ctx, office_ctx, staff_ctx, local_accounts_only
 from app.security import hash_password, temp_password
 from app.util import get_or_404, grade_for, next_number, pct, school
 
@@ -99,6 +99,15 @@ def _record(st: m.Student) -> dict:
             "left_reason": st.left_reason}
 
 
+def _csv_safe(v):
+    """Stop spreadsheet formula injection: Excel runs text starting with = + - @ as a formula."""
+    if v is None:
+        return ""
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + v
+    return v
+
+
 EXPORT_COLS = [("admission_no", "Admission no."), ("name", "Name"), ("father_name", "Father"), ("mother_name", "Mother"),
                ("gender", "Gender"), ("dob", "Date of birth"), ("b_form", "B-Form"), ("section", "Class"),
                ("roll_no", "Roll"), ("status", "Status"), ("phone", "Parent phone"), ("guardian_cnic", "Guardian CNIC"),
@@ -126,7 +135,7 @@ def export_students(ctx: Ctx = Depends(office_ctx), section_id: int | None = Non
     w = csv.writer(buf)
     w.writerow([label for _, label in EXPORT_COLS])
     for r in items:
-        w.writerow([r.get(k) if r.get(k) is not None else "" for k, _ in EXPORT_COLS])
+        w.writerow([_csv_safe(r.get(k)) for k, _ in EXPORT_COLS])
     ctx.audit("export", "student", None, f"Exported {len(items)} student records")
     ctx.db.commit()
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv",
@@ -262,7 +271,8 @@ def admit_student(ctx: Ctx, body: AdmitIn) -> dict:
     db.add(st)
     db.flush()
     db.add(m.Enrollment(student_id=st.id, year_id=year.id, section_id=sec.id, roll_no=_next_roll(db, sec.id, year.id)))
-    password = _make_login(db, st) if body.create_login else None
+    from app import supa
+    password = _make_login(db, st) if body.create_login and not supa.ENABLED else None
     if body.admission_fee:
         num = next_number(db, m.Invoice, m.Invoice.number, "INV-", 6)
         inv = m.Invoice(number=num, student_id=st.id, section_id=sec.id, title="Admission fee",
@@ -580,6 +590,7 @@ def timeline(sid: int, ctx: Ctx = Depends(staff_ctx)):
 
 @router.post("/students/{sid}/login")
 def reset_student_login(sid: int, ctx: Ctx = Depends(office_ctx)):
+    local_accounts_only()
     ctx.require("principal")
     st = get_or_404(ctx.db, m.Student, sid, "Student")
     pw = _make_login(ctx.db, st)
@@ -590,6 +601,7 @@ def reset_student_login(sid: int, ctx: Ctx = Depends(office_ctx)):
 
 @router.post("/sections/{sec_id}/login-slips")
 def login_slips(sec_id: int, only_missing: bool = True, ctx: Ctx = Depends(office_ctx)):
+    local_accounts_only()
     """Create (or reset) logins for a whole section and return them for printing."""
     ctx.require("principal")
     db = ctx.db
