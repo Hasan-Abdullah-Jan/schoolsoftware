@@ -1,0 +1,29 @@
+
+name: Sync Al-Shams Repository
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Mirror repository
+        env:
+          SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEST_TOKEN: ${{ secrets.ALSHAMS_SYNC_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+        run: |
+          git clone --mirror \
+            "https://x-access-token:${SOURCE_TOKEN}@github.com/${SOURCE_REPO}.git" \
+            mirror.git
+
+          git -C mirror.git remote set-url --push origin \
+            "https://x-access-token:${DEST_TOKEN}@github.com/alshamsmediawork-collab/schoolsoftware.git"
+
+          git -C mirror.git push --mirror
