@@ -57,7 +57,13 @@ def next_number(db: DB, model, column, prefix: str, width: int = 5) -> str:
             n = int(last[len(prefix):])
         except ValueError:
             n = db.scalar(select(func.count()).select_from(model))
-    return f"{prefix}{n + 1:0{width}d}"
+    # Hand-typed numbers (e.g. carried over from an old system) can break the sequence,
+    # so never hand out a number that is already taken.
+    while True:
+        n += 1
+        cand = f"{prefix}{n:0{width}d}"
+        if not db.scalar(select(func.count()).select_from(model).where(column == cand)):
+            return cand
 
 
 def holidays_between(db: DB, start: date, end: date, campus_id=None) -> set[date]:
