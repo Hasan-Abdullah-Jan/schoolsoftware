@@ -7,3 +7,10 @@ __pycache__
 docs
 supabase
 scripts
+cloudflare
+public
+python_modules
+.venv-workers
+wrangler.jsonc
+pyproject.toml
+uv.lock

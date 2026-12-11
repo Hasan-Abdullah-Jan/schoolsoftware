@@ -6,12 +6,13 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, func, or_, select
 
 from app import models as m
-from app.config import MAX_UPLOAD_MB, UPLOAD_DIR
+from app import blobstore
+from app.config import MAX_UPLOAD_MB
 from app.deps import Ctx, get_ctx, office_ctx, staff_ctx, local_accounts_only
 from app.security import hash_password, temp_password
 from app.util import get_or_404, grade_for, next_number, pct, school
@@ -640,7 +641,7 @@ async def upload_doc(sid: int, title: str = Form(...), file: UploadFile = File(.
     if ext not in {"pdf", "jpg", "jpeg", "png", "webp", "doc", "docx", "xls", "xlsx"}:
         raise HTTPException(415, "Upload a PDF, image, Word or Excel file.")
     stored = f"{uuid.uuid4().hex}.{ext}"
-    (UPLOAD_DIR / stored).write_bytes(data)
+    blobstore.current().put(stored, data)
     d = m.Document(owner_type="student", owner_id=sid, title=title.strip()[:150] or file.filename,
                    filename=file.filename or stored, stored_as=stored, size=len(data), uploaded_by=ctx.user.id)
     ctx.db.add(d)
@@ -652,13 +653,18 @@ async def upload_doc(sid: int, title: str = Form(...), file: UploadFile = File(.
 @router.get("/documents/{did}")
 def download_doc(did: int, ctx: Ctx = Depends(office_ctx)):
     d = get_or_404(ctx.db, m.Document, did, "Document")
-    return FileResponse(UPLOAD_DIR / d.stored_as, filename=d.filename)
+    data = blobstore.current().get(d.stored_as)
+    if data is None:
+        raise HTTPException(404, "This file is missing from storage.")
+    safe = "".join(c for c in d.filename if c.isalnum() or c in "._- ")[:120] or "document"
+    return Response(data, media_type="application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="{safe}"'})
 
 
 @router.delete("/documents/{did}")
 def delete_doc(did: int, ctx: Ctx = Depends(office_ctx)):
     d = get_or_404(ctx.db, m.Document, did, "Document")
-    (UPLOAD_DIR / d.stored_as).unlink(missing_ok=True)
+    blobstore.current().delete(d.stored_as)
     ctx.db.delete(d)
     ctx.audit("delete", "document", did, d.title)
     ctx.db.commit()

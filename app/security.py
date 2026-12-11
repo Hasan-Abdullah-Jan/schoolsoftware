@@ -10,24 +10,48 @@ from collections import defaultdict
 ITERATIONS = 120_000
 
 
+def _pbkdf2_sha256(password: bytes, salt: bytes, iterations: int) -> bytes:
+    """PBKDF2-HMAC-SHA256 (RFC 8018), one 32-byte block. Used where hashlib lacks
+    pbkdf2_hmac (Cloudflare's Python has no OpenSSL); gives identical results."""
+    if hasattr(hashlib, "pbkdf2_hmac"):
+        return hashlib.pbkdf2_hmac("sha256", password, salt, iterations)
+    if len(password) > 64:
+        password = hashlib.sha256(password).digest()
+    key = password.ljust(64, b"\0")
+    inner, outer = hashlib.sha256(bytes(b ^ 0x36 for b in key)), hashlib.sha256(bytes(b ^ 0x5C for b in key))
+
+    def prf(msg: bytes) -> bytes:
+        i, o = inner.copy(), outer.copy()
+        i.update(msg)
+        o.update(i.digest())
+        return o.digest()
+
+    u = prf(salt + b"\x00\x00\x00\x01")
+    acc = int.from_bytes(u, "big")
+    for _ in range(iterations - 1):
+        u = prf(u)
+        acc ^= int.from_bytes(u, "big")
+    return acc.to_bytes(32, "big")
+
+
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), ITERATIONS).hex()
+    digest = _pbkdf2_sha256(password.encode(), salt.encode(), ITERATIONS).hex()
     return f"pbkdf2${ITERATIONS}${salt}${digest}"
 
 
 def verify_password(password: str, stored: str) -> bool:
     try:
         _, iters, salt, digest = stored.split("$")
-        test = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), int(iters)).hex()
+        test = _pbkdf2_sha256(password.encode(), salt.encode(), int(iters)).hex()
         return hmac.compare_digest(test, digest)
     except (ValueError, AttributeError):
         return False
 
 
 def _secret() -> bytes:
-    from app.config import SECRET
-    return SECRET.encode()
+    from app.config import secret
+    return secret().encode()
 
 
 def make_token(user_id: int, version: int, days: int) -> str:

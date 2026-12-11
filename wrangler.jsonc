@@ -1,0 +1,23 @@
+// Cloudflare Workers configuration (Workers Builds runs `npx wrangler deploy`, which runs
+// the build command below first). See docs/CLOUDFLARE.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the Worker name shown in your Cloudflare dashboard.
+  "name": "schoolsoftware",
+  "main": "cloudflare/worker/entry.py",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["python_workers"],
+  "build": {
+    "command": "python3 scripts/cf_build.py"
+  },
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SCHOOL", "class_name": "School" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["School"] }],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,19 @@
+# Python dependencies for the Cloudflare Workers build (pywrangler installs them into
+# python_modules/). The local/Vercel version keeps using requirements.txt.
+[project]
+name = "alshams-school-os"
+version = "2.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "sqlalchemy>=2.0.35,<2.2",
+    "python-multipart>=0.0.9",
+    "openpyxl>=3.1",
+    "pyjwt>=2.8,<3",
+]
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+]

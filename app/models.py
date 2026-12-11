@@ -91,12 +91,34 @@ class User(Base):
     must_change_password = Column(Boolean, default=False)
     token_version = Column(Integer, default=0)   # bump to sign out everywhere
     auth_id = Column(String(36), unique=True, nullable=True)   # Supabase Auth user id (Supabase mode)
+    google_sub = Column(String(64), unique=True, nullable=True)  # linked Google account (never a password)
+    google_email = Column(String(200), nullable=True)
     last_login_at = Column(DateTime)
     created_at = Column(DateTime, default=now)
 
     staff = relationship("Staff", foreign_keys=[staff_id])
     student = relationship("Student", foreign_keys=[student_id])
     campus = relationship("Campus")
+
+
+class AccessRequest(Base):
+    """Someone signed in with Google whose Google account is not linked to any school account
+    yet. Google alone grants nothing: the principal links the request to an existing account
+    (which already has its role and profile) or rejects it."""
+    __tablename__ = "access_requests"
+    id = Column(Integer, primary_key=True)
+    google_sub = Column(String(64), unique=True, nullable=False)
+    email = Column(String(200), nullable=False)
+    name = Column(String(150), default="")
+    note = Column(String(300), default="")
+    status = Column(String(12), default="pending", index=True)   # pending | approved | rejected
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    decided_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    decided_at = Column(DateTime)
+    created_at = Column(DateTime, default=now)
+    last_seen_at = Column(DateTime, default=now)
+
+    user = relationship("User", foreign_keys=[user_id])
 
 
 class AuditLog(Base):

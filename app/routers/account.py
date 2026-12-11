@@ -6,7 +6,6 @@ Supabase session and passes their user id along."""
 import re
 import time
 
-import httpx
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -61,6 +60,7 @@ def username_login(body: UsernameLogin, request: Request):
         supa.call(None, "select private.login_failed(%s)", (keys,))
         time.sleep(0.4)   # keep timing similar to a real password check
         raise HTTPException(401, GENERIC)
+    import httpx   # only needed in Supabase mode
     try:
         r = httpx.post(f"{supa.URL}/auth/v1/token?grant_type=password", timeout=15,
                        headers={"apikey": supa.PUBLISHABLE_KEY, "Content-Type": "application/json"},

@@ -9,3 +9,12 @@ venv/
 .venv/
 .vercel
 .env
+# Cloudflare build output
+public/
+cloudflare/worker/app/
+python_modules/
+.venv-workers/
+.wrangler/
+node_modules/
+pylock.toml
+requirements.txt.cfbuild
