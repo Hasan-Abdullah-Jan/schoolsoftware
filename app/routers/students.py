@@ -191,6 +191,7 @@ class GuardianIn(BaseModel):
 
 
 class AdmitIn(BaseModel):
+    admission_no: str = Field("", max_length=20)   # blank = next number automatically
     name: str = Field(min_length=2, max_length=120)
     father_name: str = ""
     gender: str = ""
@@ -260,9 +261,15 @@ def admit_student(ctx: Ctx, body: AdmitIn) -> dict:
         g.name = g.name.strip() or body.father_name.strip()
         db.add(g)
         db.flush()
-    adm_no = next_number(db, m.Student, m.Student.admission_no, f"{date.today().year}-", 4)
+    adm_no = body.admission_no.strip()
+    if adm_no:
+        if db.scalar(select(m.Student.id).where(func.lower(m.Student.admission_no) == adm_no.lower())) or \
+                db.scalar(select(m.User.id).where(func.lower(m.User.username) == adm_no.lower())):
+            raise HTTPException(409, f"Admission number {adm_no} is already used.")
+    else:
+        adm_no = next_number(db, m.Student, m.Student.admission_no, f"{date.today().year}-", 4)
     st = m.Student(admission_no=adm_no, guardian_id=g.id if g else None,
-                   **body.model_dump(exclude={"guardian", "section_id", "create_login", "admission_fee",
+                   **body.model_dump(exclude={"guardian", "section_id", "create_login", "admission_fee", "admission_no",
                                               "application_id", "admission_date"}),
                    admission_date=body.admission_date or date.today())
     st.name = st.name.strip()
@@ -388,6 +395,7 @@ def student_profile(sid: int, ctx: Ctx = Depends(get_ctx)):
 
 
 class StudentPatch(BaseModel):
+    admission_no: str | None = Field(None, min_length=1, max_length=20)
     name: str | None = None
     father_name: str | None = None
     gender: str | None = None
@@ -428,6 +436,21 @@ def edit_student(sid: int, body: StudentPatch, ctx: Ctx = Depends(office_ctx)):
                 raise HTTPException(403, "Only the principal can change a student's fee or concession.")
     if body.photo and len(body.photo) > 600_000:
         raise HTTPException(413, "Photo is too large. Use an image under 400 KB.")
+    if "admission_no" in data:
+        data["admission_no"] = (data["admission_no"] or "").strip()
+        if data["admission_no"] == st.admission_no:
+            data.pop("admission_no")
+        else:
+            if ctx.role != "principal":
+                raise HTTPException(403, "Only the principal can change an admission number.")
+            if not data["admission_no"] or db.scalar(select(m.Student.id).where(
+                    func.lower(m.Student.admission_no) == data["admission_no"].lower(), m.Student.id != st.id)):
+                raise HTTPException(409, "That admission number is already used by another student.")
+            if db.scalar(select(m.User.id).where(func.lower(m.User.username) == data["admission_no"].lower(),
+                                                 or_(m.User.student_id.is_(None), m.User.student_id != st.id))):
+                raise HTTPException(409, "That admission number is already someone's login name.")
+            for u in db.scalars(select(m.User).where(m.User.student_id == st.id)):
+                u.username = data["admission_no"]      # the family keeps signing in with the new number
     changed = [k for k, v in data.items() if getattr(st, k) != v]
     for k, v in data.items():
         setattr(st, k, v)

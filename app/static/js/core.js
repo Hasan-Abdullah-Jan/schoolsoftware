@@ -206,6 +206,28 @@ export function modal({ title, sub = "", body = "", foot = "", wide = false, onC
   setTimeout(() => $("input:not([type=hidden]):not([type=checkbox]), select, textarea", ov)?.focus(), 30);
   return { el: ov, close: () => close(true) };
 }
+// Permanent delete of a person entered by mistake: ask the server what would go, refuse
+// with the reason if the record must be kept, otherwise require the exact name.
+export async function deleteFlow({ checkUrl, deleteUrl, what, alternative, done }) {
+  const c = await api(checkUrl);
+  if (!c.can_delete) {
+    modal({ title: `Can't delete ${c.name}`, sub: e(`${what} records with ${c.blockers.join(", ")} must be kept for the school's accounts and history.`),
+      body: `<div class="notice-bar">${icon("shield")}<div>${e(alternative)}</div></div>`, foot: `<button class="btn primary" data-close>OK</button>` });
+    return;
+  }
+  const items = Object.entries(c.removes);
+  const m = modal({ title: `Delete ${c.name} permanently?`, sub: "Use this only for a record entered by mistake. It can't be undone.",
+    body: `${items.length ? `<p class="muted">This also removes:</p><ul style="margin:6px 0 14px 18px">${items.map(([k, v]) => `<li>${k === "login" ? "their login" : `${v} ${e(v === 1 ? k.replace(/s( \(|$)/, "$1") : k)}`}</li>`).join("")}</ul>` : ""}
+      <label class="field"><span>Type <b>${e(c.name)}</b> to confirm</span><input class="input" id="del-name" autocomplete="off"></label>`,
+    foot: `<button class="btn" data-close>Cancel</button><button class="btn danger" id="del-go">Delete permanently</button>` });
+  const btn = m.el.querySelector("#del-go");
+  btn.onclick = () => busy(btn, async () => {
+    const typed = m.el.querySelector("#del-name").value;
+    if (typed.trim().toLowerCase().replace(/\s+/g, " ") !== c.name.trim().toLowerCase().replace(/\s+/g, " ")) { toast("The name doesn't match.", "error"); return; }
+    await api(deleteUrl, { method: "POST", body: { confirm_name: typed } });
+    m.close(); toast(`${c.name} deleted.`); done?.();
+  });
+}
 export function confirmBox(message, { title = "Are you sure?", ok = "Confirm", danger = false, input = null } = {}) {
   return new Promise((resolve) => {
     const m = modal({ title, sub: e(message),

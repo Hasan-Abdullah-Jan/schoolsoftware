@@ -1,6 +1,6 @@
 import { $, $$, api, avatar, badge, bindRowLinks, busy, confirmBox, debounce, e, empty, fdate, fieldHtml, formModal, go,
   icon, isRole, kpi, loadStructure, modal, money, on, pctf, readForm, ring, route, sectionOptions, setQuery, state, table,
-  toast, today, areaChart, MONTHS, parseDate, iso, sbMode, placeMenu } from "../core.js";
+  toast, today, areaChart, MONTHS, parseDate, iso, sbMode, placeMenu, deleteFlow } from "../core.js";
 
 const STATUS = [["active", "Active"], ["withdrawn", "Withdrawn"], ["graduated", "Graduated"], ["all", "Everyone"]];
 
@@ -76,6 +76,7 @@ route("/students/new", async ({ el, query }) => {
         ${fieldHtml({ name: "dob", label: "Date of birth", type: "date" })}
         ${fieldHtml({ name: "b_form", label: "B-Form no.", placeholder: "42101-1234567-1" })}
         ${fieldHtml({ name: "mother_name", label: "Mother's name" })}
+        ${fieldHtml({ name: "admission_no", label: "Admission no.", placeholder: "Automatic", hint: "Leave empty for the next number, or type the number from your old register." })}
         <label class="field"><span>Photo</span><div class="row" style="gap:10px"><div class="avatar" id="ph-prev" style="width:42px;height:42px">${icon("users")}</div><input class="input" type="file" name="photo" accept="image/*" style="padding-top:9px"></div></label>
       </div><div id="dupe"></div>
       <details class="more mt"><summary>More details (optional)</summary><div class="form-grid mt">
@@ -138,7 +139,7 @@ route("/students/new", async ({ el, query }) => {
     let bad = false; need.forEach((n) => { const x = !f[n].value.trim(); f[n].classList.toggle("invalid", x); bad ||= x; });
     if (bad) return toast("Please fill in the highlighted fields.", "error");
     busy(ev.currentTarget, async () => {
-      const body = { name: f.name.value.trim(), father_name: f.father_name.value.trim(), gender: f.gender.value, section_id: Number(f.section_id.value),
+      const body = { admission_no: f.admission_no.value.trim(), name: f.name.value.trim(), father_name: f.father_name.value.trim(), gender: f.gender.value, section_id: Number(f.section_id.value),
         dob: f.dob.value || null, b_form: f.b_form.value.trim(), previous_school: f.previous_school.value.trim(), blood_group: f.blood_group.value,
         address: f.address.value.trim(), medical_notes: f.medical_notes.value.trim(), admission_fee: Number(f.admission_fee.value) || 0,
         create_login: !!f.create_login?.checked, concession: f.concession ? Number(f.concession.value) || 0 : 0,
@@ -259,7 +260,8 @@ async function docsTab(T, id) {
 function editStudent(s) {
   const g = s.guardian || {};
   formModal({ title: "Edit student", sub: e(s.name), wide: true,
-    fields: [{ name: "name", label: "Full name", required: true, value: s.name }, { name: "father_name", label: "Father's name", value: s.father_name },
+    fields: [...(isRole("principal") ? [{ name: "admission_no", label: "Admission no.", required: true, value: s.admission_no, hint: "Their login name changes to match." }] : []),
+      { name: "name", label: "Full name", required: true, value: s.name }, { name: "father_name", label: "Father's name", value: s.father_name },
       { name: "gender", label: "Gender", type: "select", options: [["Male", "Male"], ["Female", "Female"]], value: s.gender }, { name: "dob", label: "Date of birth", type: "date", value: s.dob },
       { name: "b_form", label: "B-Form", value: s.b_form }, { name: "blood_group", label: "Blood group", value: s.blood_group },
       { name: "mother_name", label: "Mother's name", value: s.mother_name }, { name: "admission_date", label: "Admission date", type: "date", value: s.admission_date },
@@ -297,12 +299,15 @@ function moreMenu(btn, s) {
   const old = $(".menu"); if (old) { old.remove(); return; }
   const m = document.createElement("div"); m.className = "menu";
   const active = s.status === "active";
-  m.innerHTML = `<button data-a="cert">${icon("award")} Issue certificate</button><a href="#/print/idcards?ids=${s.id}" target="_blank">${icon("clipboard")} Print ID card</a>${active ? `<button data-a="move">${icon("layers")} Change section</button>${sbMode() ? "" : `<button data-a="login">${icon("key")} ${s.has_login ? "Reset" : "Create"} family login</button>`}<button data-a="withdraw">${icon("logout")} Withdraw / graduate</button>` : `<button data-a="readmit">${icon("userplus")} Re-admit</button>`}`;
+  m.innerHTML = `<button data-a="cert">${icon("award")} Issue certificate</button><a href="#/print/idcards?ids=${s.id}" target="_blank">${icon("clipboard")} Print ID card</a>${active ? `<button data-a="move">${icon("layers")} Change section</button>${sbMode() ? "" : `<button data-a="login">${icon("key")} ${s.has_login ? "Reset" : "Create"} family login</button>`}<button data-a="withdraw">${icon("logout")} Withdraw / graduate</button>` : `<button data-a="readmit">${icon("userplus")} Re-admit</button>`}${isRole("principal") ? `<button data-a="delete" style="color:var(--red-600, #b42318)">${icon("x")} Delete (entered by mistake)</button>` : ""}`;
   placeMenu(btn, m);
   setTimeout(() => document.addEventListener("click", function h(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("click", h); } }), 0);
   on(m, "click", "[data-a]", async (ev, b) => {
     m.remove();
     const a = b.dataset.a;
+    if (a === "delete") return deleteFlow({ checkUrl: `/students/${s.id}/delete-check`, deleteUrl: `/students/${s.id}/delete`, what: "Student",
+      alternative: "Use Withdraw / graduate instead: the student leaves the class lists, their login stops, and their record stays.",
+      done: async () => { await loadStructure(true); go("#/students"); } });
     if (a === "cert") return import("./records.js").then((r) => r.issueCertificate({ id: s.id, name: s.name, admission_no: s.admission_no, status: s.status }, s.status === "active" ? "character" : "leaving"));
     if (a === "move" || a === "readmit") formModal({ title: a === "move" ? "Change section" : "Re-admit student", columns: 1,
       fields: [{ name: "section_id", label: "New class & section", type: "html", html: `<label class="field"><span>Class & section</span><select class="input" name="section_id">${sectionOptions(s.section?.id)}</select></label>` }],
