@@ -26,4 +26,8 @@ jobs:
           git -C mirror.git remote set-url --push origin \
             "https://x-access-token:${DEST_TOKEN}@github.com/alshamsmediawork-collab/schoolsoftware.git"
 
-          git -C mirror.git push --mirror
+          # Push branches only (exclude protected GitHub pull-request refs)
+          git -C mirror.git push --all origin
+
+          # Push tags separately
+          git -C mirror.git push --tags origin
