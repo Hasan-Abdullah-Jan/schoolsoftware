@@ -13,21 +13,19 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Mirror repository
+      - name: Clone source repository
         env:
           SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DEST_TOKEN: ${{ secrets.ALSHAMS_SYNC_TOKEN }}
           SOURCE_REPO: ${{ github.repository }}
         run: |
-          git clone --mirror \
-            "https://x-access-token:${SOURCE_TOKEN}@github.com/${SOURCE_REPO}.git" \
-            mirror.git
+          git clone "https://x-access-token:${SOURCE_TOKEN}@github.com/${SOURCE_REPO}.git" source
 
-          git -C mirror.git remote set-url --push origin \
+      - name: Push branches and tags to Al-Shams
+        env:
+          DEST_TOKEN: ${{ secrets.ALSHAMS_SYNC_TOKEN }}
+        run: |
+          git -C source remote set-url --push origin \
             "https://x-access-token:${DEST_TOKEN}@github.com/alshamsmediawork-collab/schoolsoftware.git"
 
-          # Push branches only (exclude protected GitHub pull-request refs)
-          git -C mirror.git push --all origin
-
-          # Push tags separately
-          git -C mirror.git push --tags origin
+          git -C source push origin --all
+          git -C source push origin --tags
