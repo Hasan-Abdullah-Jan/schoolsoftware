@@ -24,7 +24,7 @@ from urllib.parse import urlparse
 from workers import DurableObject, Response, WorkerEntrypoint, asgi
 
 from app import blobstore
-from app.config import DB_PATH
+from app.config import DB_PATH, RUNTIME_ENV
 from app.db import CHANGES, engine
 from app.main import app
 
@@ -70,20 +70,52 @@ class School(DurableObject):
         self.lock = asyncio.Lock()
         self.loaded = False
         self.hashes: list[str] = []
+        self.last_error = None
 
     @property
     def sql(self):
         raw = getattr(self.ctx, "_ctx", self.ctx)     # the plain JS object, without RPC wrapping
         return raw.storage.sql
 
-    def _load(self):
+    def _read_env(self):
+        """Copy the Worker's variables and secrets for the app, on every request, so a
+        secret added in the dashboard is picked up without relying on os.environ."""
+        sources = [self.env, getattr(self.env, "_env", None)]
+        try:
+            from workers import env as global_env
+            sources += [global_env, getattr(global_env, "_env", None)]
+        except Exception:
+            pass
         for key in ENV_KEYS:
-            try:
-                val = getattr(self.env, key, None)
-            except Exception:
-                val = None
-            if isinstance(val, str) and val.strip():
-                os.environ[key] = val.strip()
+            val = None
+            for src in sources:
+                if src is None:
+                    continue
+                for get in (lambda: getattr(src, key), lambda: src[key]):
+                    try:
+                        v = get()
+                    except Exception:
+                        continue
+                    if v is not None and not callable(v) and str(v).strip() and str(v) != "undefined":
+                        val = str(v).strip()
+                        break
+                if val:
+                    break
+            if val:
+                RUNTIME_ENV[key] = val
+                os.environ[key] = val
+            else:
+                RUNTIME_ENV.pop(key, None)
+
+    def _health(self):
+        import json
+        return Response(json.dumps({
+            "ok": self.loaded,
+            "settings_present": {k: bool(RUNTIME_ENV.get(k)) for k in ENV_KEYS if k not in ("ALSHAMS_DEMO", "ALSHAMS_SESSION_DAYS")},
+            "last_error": self.last_error,
+            "last_app_error": (__import__("app.main", fromlist=["LAST_ERROR"]).LAST_ERROR or [None])[0]}), headers={"content-type": "application/json", "cache-control": "no-store"})
+
+    def _load(self):
         sql = self.sql
         sql.exec("CREATE TABLE IF NOT EXISTS db_chunks (i INTEGER PRIMARY KEY, data TEXT NOT NULL, h TEXT NOT NULL)")
         sql.exec("CREATE TABLE IF NOT EXISTS files (name TEXT NOT NULL, i INTEGER NOT NULL, data TEXT NOT NULL, "
@@ -124,24 +156,37 @@ class School(DurableObject):
         self.hashes = hashes
         CHANGES["dirty"] = False
 
+    def _note(self, exc):
+        """Remember where the last failure happened (type and code location only, no data)."""
+        tb = traceback.extract_tb(exc.__traceback__)
+        where = next((f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno} in {f.name}" for f in reversed(tb)
+                      if "/app/" in f.filename or "entry.py" in f.filename), tb[-1].name if tb else "?")
+        self.last_error = f"{type(exc).__name__} at {where}"
+
     async def fetch(self, request):
         async with self.lock:          # one request at a time: the database has one writer
+            self._read_env()
             if not self.loaded:
                 try:
                     self._load()
-                except Exception:
+                except Exception as exc:
                     traceback.print_exc()
+                    self._note(exc)
                     return _error(503, "The school database could not be opened. Please try again in a minute.")
+            if urlparse(request.url).path == "/api/health":
+                return self._health()
             failed = None
             try:
                 response = await asgi.fetch(app, request, self.env)
             except Exception as exc:     # committed work is still saved below
                 failed = exc
                 traceback.print_exc()
+                self._note(exc)
             try:
                 self._persist()
-            except Exception:
+            except Exception as exc:
                 traceback.print_exc()
+                self._note(exc)
                 self.loaded = False      # start again from the last saved copy
                 return _error(503, "Your change could not be saved. Please try again.")
             if failed is not None:
