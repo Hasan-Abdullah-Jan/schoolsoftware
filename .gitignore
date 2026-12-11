@@ -18,3 +18,4 @@ python_modules/
 node_modules/
 pylock.toml
 requirements.txt.cfbuild
+.dev.vars

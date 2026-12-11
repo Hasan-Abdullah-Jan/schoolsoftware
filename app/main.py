@@ -54,6 +54,20 @@ async def _boot(request: Request, call_next):
     return response
 
 
+LAST_ERROR: list[str] = []
+
+
+@app.exception_handler(Exception)
+async def _crash(request: Request, exc: Exception):
+    """Unexpected errors: log the details, remember where it happened (no data), answer plainly."""
+    import traceback
+    traceback.print_exception(exc)
+    tb = traceback.extract_tb(exc.__traceback__)
+    where = next((f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno} in {f.name}" for f in reversed(tb) if "/app/" in f.filename), "?")
+    LAST_ERROR[:] = [f"{type(exc).__name__} at {where} ({request.method} {request.url.path})"]
+    return JSONResponse(status_code=500, content={"detail": "The server hit a problem. Please try again."})
+
+
 @app.exception_handler(RequestValidationError)
 async def _validation(_: Request, exc: RequestValidationError):
     """Turn pydantic's error list into one plain sentence the UI can show."""

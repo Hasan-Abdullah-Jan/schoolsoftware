@@ -28,9 +28,18 @@ for d in (DATA_DIR, UPLOAD_DIR, BACKUP_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 
+# Settings handed over by the hosting platform at request time (Cloudflare Worker secrets
+# arrive as bindings, not as process environment variables). Checked before os.environ.
+RUNTIME_ENV: dict[str, str] = {}
+
+
+def env(name: str, default: str = "") -> str:
+    return (RUNTIME_ENV.get(name) or os.environ.get(name) or default).strip()
+
+
 def _load_secret() -> str:
-    if os.environ.get("ALSHAMS_SECRET"):
-        return os.environ["ALSHAMS_SECRET"]
+    if env("ALSHAMS_SECRET"):
+        return env("ALSHAMS_SECRET")
     if ON_VERCEL or ON_CLOUDFLARE:
         # Never fall back to a guessable value: anyone could forge a session with it.
         # A random per-instance secret is safe; logins just don't carry across instances
@@ -48,11 +57,11 @@ _secret_cache: list[str] = []
 
 
 def secret() -> str:
-    """Read lazily: on Cloudflare the Worker secrets are only known once a request arrives."""
+    """Read lazily: on Cloudflare the Worker secrets are only known once a request arrives.
+    A random fallback is never kept once the real ALSHAMS_SECRET shows up."""
+    real = env("ALSHAMS_SECRET")
+    if real:
+        return real
     if not _secret_cache:
         _secret_cache.append(_load_secret())
     return _secret_cache[0]
-
-
-def env(name: str, default: str = "") -> str:
-    return (os.environ.get(name) or default).strip()

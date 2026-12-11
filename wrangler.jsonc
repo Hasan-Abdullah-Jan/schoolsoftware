@@ -7,6 +7,8 @@
   "main": "cloudflare/worker/entry.py",
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["python_workers"],
+  // Keep variables added in the dashboard when a new version is deployed.
+  "keep_vars": true,
   "build": {
     "command": "python3 scripts/cf_build.py"
   },
